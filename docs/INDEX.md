@@ -1,6 +1,6 @@
 # django-fusion Documentation Index (DF-000)
 
-> **Source of truth.** This index never marks a doc "✅ Exists" until its file is
+> **Source of truth.** This index never marks a doc “✅ Exists” until its file is
 > actually present in `docs/`. Cross-references in other docs use the `DF-0NN`
 > IDs in this table.
 
@@ -39,11 +39,15 @@ Long-form and topic-specific references that are not part of the numbered set.
 
 | File | Topic | Status |
 |------|-------|--------|
+| [`docs/README.md`](./README.md) | Folder entry point — where to start and how to read the set | ✅ Exists |
 | [`docs/00-package-guide.md`](./00-package-guide.md) | Package guide — layout, consumers, dev workflow, docs map | ✅ Exists |
 | [`docs/COMPONENT_CASE_STUDIES.md`](./COMPONENT_CASE_STUDIES.md) | Per-component case studies | ✅ Exists |
 | [`docs/COMPONENT_FORMS_TABLES.md`](./COMPONENT_FORMS_TABLES.md) | Forms & tables usage guide | ✅ Exists |
 | [`docs/DESIGNER_MCP.md`](./DESIGNER_MCP.md) | Interactive designer MCP surface | ✅ Exists |
 | [`docs/WEBSITE_MCP.md`](./WEBSITE_MCP.md) | MCP-assisted website/webapp review tools | ✅ Exists |
+| [`docs/support-matrix.md`](./support-matrix.md) | Tested Python/Django/Wagtail combinations and optional extras | ✅ Exists |
+| [`docs/glossary.md`](./glossary.md) | One definition per term | ✅ Exists |
+| [`docs/upgrade-guide.md`](./upgrade-guide.md) | Per-release consumer actions; the “what do I change?” companion to `CHANGELOG.md` | ✅ Exists |
 | [`../QUICKSTART.md`](../QUICKSTART.md) | 30-second forms & tables setup | ✅ Exists |
 | [`../PROMPTS.md`](../PROMPTS.md) | `PR-NN` prompt reference for AI-assisted changes | ✅ Exists |
 
@@ -62,6 +66,8 @@ Long-form and topic-specific references that are not part of the numbered set.
 - **Import paths are tested:** `tests/test_documented_import_paths.py` imports the
   canonical paths the docs and README advertise. Adding a documented path means
   adding it to that list.
+- **Reference only:** this tree describes what ships. Proposed work is kept
+  outside the published reference set, never as a chapter or a TODO here.
 
 ## How to add a new doc
 
@@ -70,6 +76,9 @@ Long-form and topic-specific references that are not part of the numbered set.
 3. Add a row above with `Status: 🟡 TODO`.
 4. Write the content with concrete examples sourced from `src/django_fusion/`.
 5. Flip the row to ✅ Exists and commit.
+
+If the topic is not shipped yet, it is not a doc. Keep it outside this
+reference set until the code lands.
 
 ## Related
 

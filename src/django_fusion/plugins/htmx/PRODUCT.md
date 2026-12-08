@@ -38,6 +38,5 @@ limits:
 - It does not bundle HTMX. A site that never loads the library can still have
   this plugin installed — it simply never sees a matching request.
 - It does not implement WebSockets or bidirectional streaming.
-- It does not decide render mode. The render-first contract
-  (`docs/plans/repository/precis-main-render-flow.md`) owns that decision; this
-  plugin supplies the signals it reads.
+- It does not decide the render approach. The render contract (DF-018) owns that
+  decision; this plugin supplies the signals it reads.

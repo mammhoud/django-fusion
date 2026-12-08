@@ -185,20 +185,11 @@ the source roots and generated bundles.
 - Use `fragment_name` for fragment identity. Do not invent parallel context
   keys such as `fragment`, `name`, or `fragment_slug`.
 
-## 7. Webpack enhancement plan
+## 7. Forward work
 
-| Phase | Enhancement | Outcome |
-|---|---|---|
-| P1 | Keep one canonical manifest reader | API, template tags, and Bolt use identical data |
-| P2 | Add `render_bundle` examples to site base templates | predictable SSR output and easier onboarding |
-| P2 | Validate stats schema and referenced files in CI | fail early on stale bundles |
-| P3 | Component-to-entry analyzer | generate per-component JS/CSS entry points |
-| P3 | Dev-server/HMR adapter | faster Django/Wagtail template development |
-| P4 | Signed/versioned manifest cache headers | safe CDN caching and controlled rollouts |
-
-Before a build enhancement, run both modes against the same site settings and
-verify that top assets load before first paint and bottom scripts remain
-non-blocking.
+This chapter describes shipped integration modes only. Build-pipeline
+enhancements are kept outside this reference set. Do not add a phase table
+here; a chapter that grows a roadmap is how the old plan files went stale.
 
 ## Related
 

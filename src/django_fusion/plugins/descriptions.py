@@ -1,7 +1,6 @@
 """The plugin-description contract — where a ``PRODUCT.md`` lives and what it may claim.
 
-Owning plan: ``docs/plans/structa-cloud/plugins/product-description-and-attach.md``.
-The plan's rule is the whole point of this module:
+The contract's rule is the whole point of this module:
 
     a description may only state what the repository can prove.
 
@@ -63,7 +62,7 @@ _LIST_KEYS = {"capabilities", "signals", "evidence", "limits", "requires", "prov
 #: meant to catch or fail engineering prose ("free function", "best-effort"), and
 #: a gate that cries wolf gets disabled. Each term here is a phrase a buyer-facing
 #: listing would need evidence for, so the fix is always the same — add the claim to
-#: ``docs/plans/marketing-claims.md``, or drop the word.
+#: the workspace marketing-claims register, or drop the word.
 COMMERCIAL_TERMS: tuple[str, ...] = (
     "best-in-class",
     "world-class",
@@ -317,7 +316,7 @@ def check_product(
         for term in uncovered_claims(used, claims_text):
             failures.append(
                 f"[D4] uses the commercial claim {term!r} — add it to "
-                "docs/plans/marketing-claims.md or drop the word"
+                "the marketing-claims register or drop the word"
             )
 
     # Warning only — see the module docstring. Compared by word overlap rather

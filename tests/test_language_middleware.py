@@ -20,7 +20,6 @@ Run with::
 
 from __future__ import annotations
 
-import pytest
 from django.http import HttpResponse
 from django.test import RequestFactory, SimpleTestCase, override_settings
 

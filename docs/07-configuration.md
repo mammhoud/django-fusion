@@ -49,9 +49,9 @@ their legacy fallbacks are:
 `DJANGO_DEBUG_CONFTEST` remains the only opt-in diagnostic (see the
 comment block under `[tool.pytest.ini_options]` in `pyproject.toml`).
 
-> Remark: if a future version introduces `DJANGO_FUSION_*` settings,
-> update this table from `src/django_fusion/config/constants.py` —
-> never invent names that aren't present in source.
+> Remark: only the names in `src/django_fusion/config/constants.py` are
+> recognised. When the set changes, update this table from source — never invent
+> a name that is not present in code.
 
 ## Unified asset pipeline
 

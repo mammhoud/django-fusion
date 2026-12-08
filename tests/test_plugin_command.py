@@ -1,7 +1,6 @@
 """Tests for ``manage.py plugin`` and the plugin-description contract.
 
-Three things are asserted here, all named by the owning plan
-(``docs/plans/structa-cloud/plugins/product-description-and-attach.md``):
+Three things are asserted here, all named by the plugin-description contract:
 
 1. **The static reader agrees with the runtime catalog** (G1). The docs gate
    (``scripts/generate_plugin_products.py``) parses ``catalog.py`` with :mod:`ast`

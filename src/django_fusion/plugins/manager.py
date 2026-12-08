@@ -12,8 +12,7 @@ from .catalog import CORE_PLUGINS
 logger = logging.getLogger(__name__)
 
 #: Entry-point group for **third-party / separately distributed** plugins — the
-#: third attach surface described in
-#: ``docs/plans/structa-cloud/plugins/plugins-architecture.md`` §4.
+#: third attach surface (entry-point plugins).
 #:
 #: A distribution opts in by declaring, in its own ``pyproject.toml``::
 #:

@@ -1,7 +1,6 @@
 """Marker-region editing for ``manage.py plugin attach|detach``.
 
-Owning plan: ``docs/plans/structa-cloud/plugins/product-description-and-attach.md``
-§5.2. Two non-negotiable properties shape this module:
+The plugin attach contract has two non-negotiable properties:
 
 * **A2 — marker-delimited.** The command edits *only* between
   ``# region plugins:begin`` / ``# region plugins:end``. When the markers are
@@ -124,7 +123,7 @@ def replace_region(text: str, interior: str) -> str:
     """Replace everything between the markers, preserving the markers themselves."""
     bounds = region_bounds(text)
     if bounds is None:
-        raise RegionMissing(f"no marker region in this file")
+        raise RegionMissing("no marker region in this file")
     lines = text.splitlines(keepends=True)
     begin, end = bounds
     newline = "\n"

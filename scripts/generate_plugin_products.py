@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """Generate and gate plugin ``PRODUCT.md`` files.
 
-Owning plan: ``docs/plans/structa-cloud/plugins/product-description-and-attach.md``
-(deliverable 1). The plan's rule is the whole point of this script:
+The contract's rule is the whole point of this script:
 
     a description may only state what the repository can prove.
 
