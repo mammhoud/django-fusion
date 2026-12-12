@@ -254,7 +254,7 @@ The library docs live in [`docs/`](./docs/INDEX.md) with stable `DF-0NN` IDs.
 
 ## Author & contact
 
-**Mahmoud Ezzat Moustafa** — Structa Cloud
+**Mahmoud Ezzat Moustafa** — Custom Platforms
 
 - GitHub: [github.com/mammhoud](https://github.com/mammhoud)
 - LinkedIn: [linkedin.com/in/mammhoud](https://www.linkedin.com/in/mammhoud)
@@ -269,4 +269,4 @@ Bug reports and feature requests: [open an issue](https://github.com/mammhoud/dj
 
 ## License
 
-[MIT](./LICENSE). Copyright (c) 2024-2026 Structa Cloud / Mahmoud Ezzat Moustafa.
+[MIT](./LICENSE). Copyright (c) 2024-2026 Custom Platforms / Mahmoud Ezzat Moustafa.

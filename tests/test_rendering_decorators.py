@@ -124,9 +124,9 @@ class TestPassthrough:
 
     def test_context_processors_merge(self, rf, fusion_templates):
         def extra(request):
-            return {"site_name": "Formint"}
+            return {"site_name": "Operit POS"}
 
         with override_settings(FUSION_RENDER_FIRST=True):
             resp = _decorated(template_name="products/list.html",
                               context_processors=[extra])(rf.get("/"))
-        assert "Formint" in resp.content.decode()
+        assert "Operit POS" in resp.content.decode()

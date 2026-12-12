@@ -87,7 +87,7 @@ renderer.to_dict()          # JSON payload (theme + resolved sections + issues)
 
 - **Editors** compose pages in Wagtail: add sections, pick a theme/brand/dark
   mode in the Theme panel, and store dynamic-field values in
-  `template_context` (e.g. `{"company": {"name": "Structa Cloud"}}`).
+  `template_context` (e.g. `{"company": {"name": "Custom Platforms"}}`).
 - **Frontends** consume `/apis/builder/<slug>/` (resolved JSON) instead of
   duplicating the landing shell.
 - **Previews** render server-side through `builder/page.html`; in preview

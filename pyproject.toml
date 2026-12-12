@@ -7,10 +7,10 @@ license = "MIT"
 license-files = ["LICENSE"]
 readme = "README.md"
 authors = [
-    { name = "Structa Cloud / Mahmoud Ezzat Moustafa", email = "dev@structa.cloud" },
+    { name = "Custom Platforms / Mahmoud Ezzat Moustafa", email = "dev@structa.cloud" },
 ]
 maintainers = [
-    { name = "Structa Cloud / Mahmoud Ezzat Moustafa", email = "dev@structa.cloud" },
+    { name = "Custom Platforms / Mahmoud Ezzat Moustafa", email = "dev@structa.cloud" },
 ]
 keywords = [
     "django",

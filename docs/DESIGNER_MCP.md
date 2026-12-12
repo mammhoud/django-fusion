@@ -100,8 +100,8 @@ when a bare component alias is ambiguous.
   editorial permissions and Wagtail localization rules.
 - **Precis Landing:** use the designer for catalog/marketing components and
   newsletter forms, while keeping content and assets project-owned.
-- **Formint:** keep business rules, pricing, inventory, and role permissions in
-  the relevant Formint edition. Treat generated tables as presentation drafts,
+- **Operit POS:** keep business rules, pricing, inventory, and role permissions in
+  the relevant Operit POS edition. Treat generated tables as presentation drafts,
   not authorization boundaries.
 
 ## Security and operations checklist

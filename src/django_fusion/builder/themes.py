@@ -35,9 +35,9 @@ BUILDER_THEMES = [
 #: Empty key means "no brand override — use the theme's own palette".
 BUILDER_BRANDS = [
     ("", _("None (theme default)")),
-    ("structa", _("Structa")),
+    ("structa", _("Custom Platforms")),
     ("precis", _("Precis")),
-    ("formint", _("Formint")),
+    ("formint", _("Operit POS")),
     ("operit", _("Operit")),
 ]
 

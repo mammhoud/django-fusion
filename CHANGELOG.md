@@ -321,7 +321,7 @@ resolve, and `tests/test_docs_links.py` keeps them resolving.
   to local implementation for standalone use.
 - **Kilo MCP server simplified.** `.agents/mcp/mcp_server.py`
   reduced by ~250 lines. Now imports `FusionMCPRouter` and
-  `DesignerMCPRouter` from django-fusion, keeping only Structa-Cloud-specific
+  `DesignerMCPRouter` from django-fusion, keeping only Custom Platforms-Cloud-specific
   infrastructure endpoints (Docker, Traefik, OpenRouter, ceptor-ai).
 
 ## [0.5.0] — 2026-08-10
@@ -479,7 +479,7 @@ resolve, and `tests/test_docs_links.py` keeps them resolving.
   `✅ Complete`. Every row in `docs/INDEX.md` reflects actual file
   existence.
 - Install path: `pip install -e applications/libs/django-fusion`
-  (broken outside the Structa Cloud monorepo) replaced by
+  (broken outside the Custom Platforms monorepo) replaced by
   `pip install django-fusion` for standalone, with the monorepo
   `pip install -e projects/libs/django-fusion` variant documented.
 
@@ -487,7 +487,7 @@ resolve, and `tests/test_docs_links.py` keeps them resolving.
 
 - Added: `license = {text = "MIT"}`
 - Added: `readme = "README.md"`
-- Added: `authors = [{name = "Structa Cloud Team", email = "dev@structa.cloud"}]`
+- Added: `authors = [{name = "Custom Platforms Team", email = "dev@structa.cloud"}]`
 - Added: `classifiers` (Framework :: Django, OS :: POSIX, Python :: 3.11/3.12,
   Development Status :: 4 - Beta, License :: OSI Approved :: MIT License)
 - Added: `[project.urls]` (Homepage, Repository, Issues, Documentation)
@@ -496,7 +496,7 @@ resolve, and `tests/test_docs_links.py` keeps them resolving.
 ### Workaround: GitHub Actions workflow staged in `docs/ci/`
 
 While the v0.2.0 hygiene content is pushed via `make push-libs`
-(parent Structa Cloud monorepo), the Personal Access Token configured
+(parent Custom Platforms monorepo), the Personal Access Token configured
 on the parent monorepo lacks the **`workflow`** OAuth scope required by
 GitHub to create or update files under `.github/workflows/*.yml`.
 

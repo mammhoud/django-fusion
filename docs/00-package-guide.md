@@ -162,7 +162,7 @@ Auxiliary references: [`00-package-guide.md`](./00-package-guide.md) (this file)
 | Current version | see `pyproject.toml` / `src/django_fusion/__init__.py` |
 | Python | 3.11, 3.12, 3.13 |
 | Django | 4.2, 5.0, 5.1, 5.2 |
-| License | MIT — Structa Cloud / Mahmoud Ezzat Moustafa |
+| License | MIT — Custom Platforms / Mahmoud Ezzat Moustafa |
 
 Optional integrations are gated behind extras; importing the base package never
 requires them. `django_fusion.mcp` and `django_fusion.plugins.apis` need

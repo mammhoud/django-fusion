@@ -163,7 +163,7 @@ you cannot edit or re-upload an existing version.
 Open an issue or discussion on
 [mammhoud/django-fusion](https://github.com/mammhoud/django-fusion).
 
-**Mahmoud Ezzat Moustafa** — Structa Cloud
+**Mahmoud Ezzat Moustafa** — Custom Platforms
 
 - GitHub: [github.com/mammhoud](https://github.com/mammhoud)
 - LinkedIn: [linkedin.com/in/mammhoud](https://www.linkedin.com/in/mammhoud)

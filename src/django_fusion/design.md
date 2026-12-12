@@ -2,7 +2,7 @@
 
 ## Overview
 
-django-fusion — reusable Django and Wagtail helpers for Structa Cloud sites.
+django-fusion — reusable Django and Wagtail helpers for Custom Platforms sites.
 
 ## Directory
 

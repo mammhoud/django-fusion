@@ -53,7 +53,7 @@ The MCP tool never applies or deploys the plan.
   newsletter conversion, and social preview assets.
 - **Precis:** verify course discovery, course detail, syllabus, enrollment,
   wishlist, progress, lesson navigation, and editorial permissions.
-- **Formint:** preserve edition ownership, role-aware authorization, data
+- **Operit POS:** preserve edition ownership, role-aware authorization, data
   density, offline/online boundaries, and transaction safety.
 
 ## MCP integration

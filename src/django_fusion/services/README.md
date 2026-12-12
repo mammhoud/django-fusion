@@ -1,6 +1,6 @@
 # `django_fusion.services`
 
-Shared service infrastructure for Structa Cloud Django sites.
+Shared service infrastructure for Custom Platforms Django sites.
 
 ## Contents
 

@@ -3,7 +3,7 @@
 > Source of truth: `src/django_fusion/core/middlewares/language.py`,
 > `src/django_fusion/core/context/languages.py`.
 
-Every Structa Cloud Wagtail site shares one language resolution, persistence, and API contract
+Every Custom Platforms Wagtail site shares one language resolution, persistence, and API contract
 implemented in django-fusion. Product-specific Wagtail ``SiteLanguage`` rows and editorial
 ``PageTranslation`` overlays sit on top of this shared settings-level base.
 

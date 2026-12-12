@@ -63,7 +63,7 @@ class BuilderPage(Page):
         verbose_name=_("Template context"),
         help_text=_(
             "JSON values for dynamic template fields in section copy, e.g. "
-            '{"company": {"name": "Structa"}} resolves {{ company.name }}.'
+            '{"company": {"name": "Custom Platforms"}} resolves {{ company.name }}.'
         ),
     )
     sections = StreamField(

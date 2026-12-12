@@ -143,7 +143,7 @@ from django_fusion.config.conf_utils import (
 ## Layered project config (`config.project`)
 
 `django_fusion.config.project.ProjectConfig` (loaded via `load_config`)
-implements the layered cascade used by Structa Cloud products: shared product
+implements the layered cascade used by Custom Platforms products: shared product
 Env YAML → project `configs/*.yml` → `Env/_site.yml` → dotenv → environment
 variables (highest). It is Django-free and never raises, so it is safe to call
 at `settings.py` import time; environment variables always win and the YAML
@@ -186,7 +186,7 @@ the tests in `tests/test_config_project.py` for the full contract.
 ## Middleware ordering
 
 `django_fusion.core.middlewares` ships module-level helpers; sites opt
-in to the ones they want. The standard Structa Cloud ordering is:
+in to the ones they want. The standard Custom Platforms ordering is:
 
 ```python
 MIDDLEWARE = [

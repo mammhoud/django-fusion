@@ -1198,7 +1198,7 @@ def render_chat_widget(request) -> str:
         "chat/bubble.html",
         {
             "chat_config": json.dumps(config),
-            "chat_title": "Structa Assistant",
+            "chat_title": "Custom Platforms Assistant",
             "chat_endpoint": "/api/chat/stream/",
         },
     )
