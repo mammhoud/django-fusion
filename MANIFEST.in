@@ -27,13 +27,9 @@ recursive-include webpack *.js
 # fixtures, and the PEP 561 marker.
 include src/django_fusion/py.typed
 recursive-include src/django_fusion *.html
-recursive-include src/django_fusion *.txt
 recursive-include src/django_fusion *.scss
 recursive-include src/django_fusion *.css
 recursive-include src/django_fusion *.js
-recursive-include src/django_fusion *.json
-recursive-include src/django_fusion *.svg
-recursive-include src/django_fusion *.pyi
 
 # Test suite (shipped for downstream packagers that run it from the sdist).
 recursive-include tests *.py
@@ -42,6 +38,4 @@ recursive-include tests *.css
 recursive-include tests *.js
 recursive-include tests *.json
 
-global-exclude __pycache__
-global-exclude *.py[cod]
-global-exclude .DS_Store
+

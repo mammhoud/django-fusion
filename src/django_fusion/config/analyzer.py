@@ -34,6 +34,8 @@ class AnalyzerOptions:
     cache_duration: int = 3600
     analyze_depth: int = 3
     analyze_filters: dict[str, Any] = field(default_factory=dict)
+    # Phase 5.1 — build-time manifest output path (for SSG/CI)
+    skeleton_manifest_output_path: str | None = None
 
     @classmethod
     def from_django_settings(cls) -> AnalyzerOptions:
@@ -50,6 +52,11 @@ class AnalyzerOptions:
             cache_duration=int(raw.get("CACHE_DURATION", 3600)),
             analyze_depth=int(raw.get("ANALYZE_DEPTH", 3)),
             analyze_filters=deepcopy(raw.get("ANALYZE_FILTERS", {}) or {}),
+            skeleton_manifest_output_path=(
+                str(raw["SKELETON_MANIFEST_OUTPUT_PATH"])
+                if raw.get("SKELETON_MANIFEST_OUTPUT_PATH")
+                else None
+            ),
         )
 
 

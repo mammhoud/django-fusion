@@ -138,13 +138,10 @@ include = ["django_fusion*"]
 django_fusion = [
     "py.typed",
     "templates/**/*.html",
-    "templates/**/*.txt",
     "**/*.html",
     "**/*.scss",
     "**/*.css",
     "**/*.js",
-    "**/*.json",
-    "**/*.svg",
 ]
 
 # ---------------------------------------------------------------------------

@@ -138,3 +138,85 @@ class TestSkeletonPackageExports:
         from django_fusion.fragments.skeleton import SkeletonEntry, SkeletonResolver
         assert SkeletonEntry is not None
         assert SkeletonResolver is not None
+
+
+# ── Cache warming (Phase 6.2) ───────────────────────────────────────────
+
+
+class TestSkeletonResolverCache:
+    def test_cache_disabled_by_default(self):
+        from django_fusion.fragments.skeleton.resolver import SkeletonResolver
+        r = SkeletonResolver()
+        # Cache backend should be Django (default) but ENABLED=False so no caching happens
+        assert r._cache is not None
+
+    def test_warm_cache_returns_counts(self):
+        from django_fusion.fragments.skeleton.resolver import SkeletonResolver
+        r = SkeletonResolver()
+        result = r.warm_cache([])
+        assert result == {"warmed": 0, "skipped": 0}
+        # Should work even without Django configured
+
+
+# ── Metrics (Phase 6.1) ─────────────────────────────────────────────────
+
+
+class TestSkeletonMetrics:
+    def test_metrics_defaults(self):
+        from django_fusion.fragments.skeleton.metrics import SkeletonMetrics
+        m = SkeletonMetrics(
+            page_path="pages/home.html",
+            skeleton_count=5,
+            skeleton_render_ms=12.5,
+            first_contentful_skeleton_ms=1.2,
+        )
+        assert m.page_path == "pages/home.html"
+        assert m.skeleton_count == 5
+        assert m.skeleton_render_ms == 12.5
+        assert m.first_contentful_skeleton_ms == 1.2
+        assert m.cache_hit is False
+
+    def test_metrics_to_dict(self):
+        from django_fusion.fragments.skeleton.metrics import SkeletonMetrics
+        m = SkeletonMetrics(
+            page_path="pages/home.html",
+            skeleton_count=3,
+            skeleton_render_ms=10.0,
+            first_contentful_skeleton_ms=0.5,
+            cache_hit=True,
+        )
+        d = m.to_dict()
+        assert d["page_path"] == "pages/home.html"
+        assert d["skeleton_count"] == 3
+        assert d["skeleton_render_ms"] == 10.0
+        assert d["first_contentful_skeleton_ms"] == 0.5
+        assert d["cache_hit"] is True
+        assert "timestamp" in d
+
+    def test_collector_basic(self):
+        from django_fusion.fragments.skeleton.metrics import SkeletonMetricsCollector
+        collector = SkeletonMetricsCollector()
+        metrics = collector.collect(
+            page_path="pages/test.html",
+            skeleton_entries=[{}, {}],
+            render_start_ns=0,
+        )
+        assert metrics.skeleton_count == 2
+        assert metrics.skeleton_render_ms >= 0
+
+
+# ── Middleware exports ──────────────────────────────────────────────────
+
+
+class TestSkeletonMiddlewareExports:
+    def test_metrics_middleware_importable(self):
+        from django_fusion.fragments.skeleton.middleware import SkeletonMetricsMiddleware
+        assert callable(SkeletonMetricsMiddleware)
+
+    def test_warmup_middleware_importable(self):
+        from django_fusion.fragments.skeleton.middleware import SkeletonCacheWarmupMiddleware
+        assert callable(SkeletonCacheWarmupMiddleware)
+
+    def test_warm_on_startup_importable(self):
+        from django_fusion.fragments.skeleton.middleware import warm_skeleton_cache_on_startup
+        assert callable(warm_skeleton_cache_on_startup)

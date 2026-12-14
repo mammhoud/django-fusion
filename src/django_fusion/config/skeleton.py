@@ -34,6 +34,11 @@ class SkeletonOptions:
     allowed_skeleton_variants: list[str] = field(default_factory=list)
     reduced_motion_mode: str = "prefers"  # "prefers" | "always" | "never"
     animation_duration: str = "1.4s"
+    # Phase 6.2 — cache warming
+    cache_backend: str = "django"  # "redis" | "django" | "filesystem"
+    cache_key_prefix: str = "fusion:skeleton:"
+    cache_ttl: int = 3600
+    warm_cache_on_startup: bool = False
 
     @classmethod
     def from_django_settings(cls) -> SkeletonOptions:
@@ -58,6 +63,10 @@ class SkeletonOptions:
             animation_duration=str(
                 raw.get("ANIMATION_DURATION", "1.4s")
             ),
+            cache_backend=str(raw.get("CACHE_BACKEND", "django")),
+            cache_key_prefix=str(raw.get("CACHE_KEY_PREFIX", "fusion:skeleton:")),
+            cache_ttl=int(raw.get("CACHE_TTL", 3600)),
+            warm_cache_on_startup=bool(raw.get("WARM_CACHE_ON_STARTUP", False)),
         )
 
 
