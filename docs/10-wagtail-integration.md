@@ -82,7 +82,7 @@ class CallToActionBlock(StructBlock):
 > Corrected 2026-09-22: this page previously listed `TimelineItemBlock` and
 > `SkillBlock` as the bundled blocks. Neither is defined in the library —
 > `TimelineItemBlock` appears nowhere in the checkout, and `SkillBlock` is a
-> product-level block (`projects/Clients/platform/backend/apps/domain/blocks/profile/details.py`),
+> product-level block (`projects/platforms/Clients/platform/backend/apps/domain/blocks/profile/details.py`),
 > not a library one.
 
 ### Wire it into a page

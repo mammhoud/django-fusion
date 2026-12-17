@@ -53,7 +53,7 @@ from django_fusion.plugins import descriptions as desc
 SUBCOMMANDS = ("list", "describe", "doctor", "check", "attach", "detach")
 
 #: Where the optional-app map lives, relative to the repository root.
-DEFAULT_OPTIONAL_MAP = Path("Clients/configs/base/apps.py")
+DEFAULT_OPTIONAL_MAP = Path("platforms/Clients/configs/base/apps.py")
 
 #: Settings that may hold an app list, in the order a site is likely to use them.
 _APP_LIST_SETTINGS = ("LOCAL_APPS", "INSTALLED_APPS", "SHARED_APPS", "TENANT_APPS")

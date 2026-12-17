@@ -385,8 +385,8 @@ All products — co-located component assets layer.
 | Project | Preset | Settings Change | Build Change | Expected Result |
 |---------|--------|-----------------|--------------|-----------------|
 | `CMS` | `webpack-bootstrap` | add `FUSION_ASSET_PRESET`; keep `FUSION_ASSETS` (normalized) | add `bundles.json` manifest path | one manifest serves `{% render_bundle %}` and fusion tags; RTL variant |
-| `platform` + `Clients/custom-platform` | `webpack-tailwind4` | `FUSION_ASSET_PRESET`; add `FUSION_PAGE_STACKS`/`FUSION_LAYOUT_STACKS` | keep Astro + webpack; add `assets_check` | Django tags and Astro `assets_api` return identical URLs; Tailwind compiled once, consumed twice |
-| `Clients/ctc-research` | `webpack-vue-tailwind4` | preset + stacks for `frontend`/`dashboard` | webpack manifest + Astro manifest | Bootstrap+Vue chunks and Tailwind utilities ordered correctly |
+| `platform` + `platforms/Clients/custom-platform` | `webpack-tailwind4` | `FUSION_ASSET_PRESET`; add `FUSION_PAGE_STACKS`/`FUSION_LAYOUT_STACKS` | keep Astro + webpack; add `assets_check` | Django tags and Astro `assets_api` return identical URLs; Tailwind compiled once, consumed twice |
+| `platforms/Clients/ctc-research` | `webpack-vue-tailwind4` | preset + stacks for `frontend`/`dashboard` | webpack manifest + Astro manifest | Bootstrap+Vue chunks and Tailwind utilities ordered correctly |
 | `CRM` | `astro-react-tailwind4` | preset + `FUSION_PAGE_STACKS` for `/` templates | Astro manifest path | Django templates + Astro islands share the manifest |
 | `POS/main`, `solo`, `cloud-server/frontend` | `astro-react-tailwind4` + `tauri-desktop` | preset; `ALPINE_ENABLED` off (React) | Vite/Astro manifest; desktop build uses `desktop` delivery | same CSS/JS in web and Tauri; FlyonUI themes via `theme` layer |
 | `Notes` (`src` + `astro-frontend`) | `vite-react-pwa` / `astro-ssr-tailwind4` | preset; PWA manifest in `inline`/`static` | Vite + Astro manifests | SPA assets + PWA icons; SSR pages load the same stacks |
