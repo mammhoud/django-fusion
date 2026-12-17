@@ -132,3 +132,151 @@ def get_component_asset_options() -> dict[str, Any]:
     except Exception:
         user = {}
     return {**defaults, **{k: v for k, v in user.items() if k in defaults}}
+
+
+def get_asset_stacks_settings() -> dict[str, Any]:
+    """Return the ``FUSION_ASSET_STACKS`` settings with defaults.
+
+    Controls the pluggable asset pipeline stacks. All features are disabled
+    by default.
+
+    Example::
+
+        FUSION_ASSET_STACKS = {
+            "base": {
+                "kind": "static",
+                "assets": [
+                    {"url": "/static/css/reset.css", "type": "css", "layer": "reset"},
+                    {"url": "/static/css/tokens.css", "type": "css", "layer": "tokens"},
+                ]
+            },
+            "tailwind": {
+                "kind": "tailwind",
+                "pipeline": "vite",
+                "entry": "styles/globals.css",
+                "layer": "framework",
+            },
+            "webpack": {
+                "kind": "webpack",
+                "stats_file": "webpack-stats.json",
+                "layer": "component",
+            },
+        }
+    """
+    try:
+        from django.conf import settings
+        return getattr(settings, "FUSION_ASSET_STACKS", {}) or {}
+    except Exception:
+        return {}
+
+
+def get_asset_layers_settings() -> dict[str, int] | None:
+    """Return the ``FUSION_ASSET_LAYERS`` custom layer weights.
+
+    Example::
+
+        FUSION_ASSET_LAYERS = {
+            "RESET": 0,
+            "TOKENS": 5,
+            "FRAMEWORK": 20,
+            "THEME": 30,
+        }
+    """
+    try:
+        from django.conf import settings
+        return getattr(settings, "FUSION_ASSET_LAYERS", None)
+    except Exception:
+        return None
+
+
+def get_asset_manifest_settings() -> dict[str, Any]:
+    """Return the ``FUSION_ASSET_MANIFEST`` settings with defaults.
+
+    Controls v2 manifest output.
+
+    Example::
+
+        FUSION_ASSET_MANIFEST = {
+            "OUTPUT_PATH": "assets/manifest.json",
+            "VERSION": 2,
+            "SERVING_MODE": "django-template",
+            "APPROACH": "render",
+        }
+    """
+    defaults: dict[str, Any] = {
+        "OUTPUT_PATH": None,  # Auto-detect from STATIC_ROOT
+        "VERSION": 2,
+        "SERVING_MODE": "django-template",
+        "APPROACH": "render",
+    }
+    try:
+        from django.conf import settings
+        user = getattr(settings, "FUSION_ASSET_MANIFEST", {}) or {}
+    except Exception:
+        user = {}
+    return {**defaults, **{k: v for k, v in user.items() if k in defaults}}
+
+
+def get_workspace_packages_settings() -> dict[str, str]:
+    """Return the ``FUSION_WORKSPACE_PACKAGES`` settings.
+
+    Maps package names to their public static paths.
+
+    Example::
+
+        FUSION_WORKSPACE_PACKAGES = {
+            "@operit/design-system": "packages/design-system/dist",
+            "fusion-js": "packages/fusion-js/dist",
+        }
+    """
+    try:
+        from django.conf import settings
+        return getattr(settings, "FUSION_WORKSPACE_PACKAGES", {}) or {}
+    except Exception:
+        return {}
+
+
+def get_default_stacks_setting() -> list[str]:
+    """Return the ``FUSION_DEFAULT_STACKS`` setting.
+
+    List of stack names to include by default (lowest priority).
+
+    Example::
+
+        FUSION_DEFAULT_STACKS = ["base", "theme", "components"]
+    """
+    try:
+        from django.conf import settings
+        return getattr(settings, "FUSION_DEFAULT_STACKS", ["base"]) or ["base"]
+    except Exception:
+        return ["base"]
+
+
+def get_asset_env_setting() -> str:
+    """Return the ``FUSION_ASSET_ENV`` setting."""
+    try:
+        from django.conf import settings
+        return getattr(settings, "FUSION_ASSET_ENV", None) or ("dev" if getattr(settings, "DEBUG", False) else "prod")
+    except Exception:
+        return "prod"
+
+
+def get_assets_auto_inject_setting() -> bool:
+    """Return the ``FUSION_ASSETS_AUTO_INJECT`` setting.
+
+    When True (default), the asset context processor will automatically inject
+    the default stacks into templates, enabling `{% asset_stack_top %}` and
+    `{% asset_stack_bottom %}` to work without explicit `{% asset_stack %}` tags.
+
+    Example::
+
+        FUSION_ASSETS_AUTO_INJECT = True  # default
+        FUSION_DEFAULT_STACKS = ["base", "tailwind4", "webpack"]
+
+    Set to False to require explicit `{% asset_stack "stack1" "stack2" %}` in templates.
+    """
+    try:
+        from django.conf import settings
+        return getattr(settings, "FUSION_ASSETS_AUTO_INJECT", True)
+    except Exception:
+        return True

@@ -9,6 +9,17 @@ from pathlib import Path
 from django.conf import settings
 
 from django_fusion.config.assets import AssetPipelineOptions, get_asset_pipeline_options
+from django_fusion.config.asset_stacks import (
+    AssetEntry,
+    AssetLayer,
+    AssetManifestV2,
+    AssetStack,
+    AssetType,
+    ResolvedAssets,
+    StackKind,
+    get_layer_weights,
+)
+from django_fusion.config.asset_pipeline import PipelineContext, StackResolver, get_pipeline_registry
 
 logger = logging.getLogger(__name__)
 
@@ -138,8 +149,6 @@ def clear_asset_manifest_cache() -> None:
     _manifest_cache.clear()
 
 
-
-
 def load_asset_manifest() -> dict[str, list[str]] | None:
     """Load the component usage manifest used by component asset tags.
 
@@ -224,7 +233,11 @@ def _webpack_asset_links(options: AssetPipelineOptions) -> dict[str, list[str]]:
 
 
 def load_merged_asset_manifest() -> dict[str, object]:
-    """Merge configured links, component usage, and webpack output metadata."""
+    """Merge configured links, component usage, and webpack output metadata.
+
+    This is the legacy v1 manifest format. For the new v2 stack-based manifest,
+    use :func:`load_asset_manifest_v2`.
+    """
     options = get_asset_pipeline_options()
     if not options.enabled:
         configured = options.configured_assets or {}
@@ -275,6 +288,60 @@ def load_merged_asset_manifest() -> dict[str, object]:
     }
 
 
+# ── Asset Manifest v2 (Stack-based) ───────────────────────────────────
+
+
+def load_asset_manifest_v2() -> AssetManifestV2 | None:
+    """Load the unified Asset Manifest v2 from disk.
+
+    Reads from the configured manifest output path (default: STATIC_ROOT/assets/manifest.json).
+    Falls back to legacy v1 manifest if v2 doesn't exist.
+    """
+    # Check for explicit v2 manifest path
+    manifest_path = getattr(settings, "FUSION_ASSET_MANIFEST_PATH", None)
+    if manifest_path:
+        path = Path(manifest_path)
+    else:
+        static_root = getattr(settings, "STATIC_ROOT", None)
+        if static_root:
+            path = Path(static_root) / "assets" / "manifest.json"
+        else:
+            path = Path("assets/manifest.json")
+
+    if path.exists():
+        return AssetManifestV2.load(path)
+
+    # Fallback to legacy v1
+    legacy = load_merged_asset_manifest()
+    if legacy:
+        return AssetManifestV2.from_legacy_v1(legacy)
+
+    return None
+
+
+def save_asset_manifest_v2(manifest: AssetManifestV2, path: Path | str | None = None) -> Path:
+    """Save Asset Manifest v2 to disk.
+
+    Args:
+        manifest: The AssetManifestV2 to save
+        path: Optional output path. Defaults to STATIC_ROOT/assets/manifest.json
+
+    Returns:
+        The path the manifest was written to.
+    """
+    if path is None:
+        static_root = getattr(settings, "STATIC_ROOT", None)
+        if static_root:
+            path = Path(static_root) / "assets" / "manifest.json"
+        else:
+            path = Path("assets/manifest.json")
+
+    path_obj = Path(path)
+    path_obj.parent.mkdir(parents=True, exist_ok=True)
+    path_obj.write_text(manifest.to_json(), encoding="utf-8")
+    return path_obj
+
+
 def generate_asset_manifest() -> dict[str, list[str]]:
     """Generate a manifest by scanning templates for component usage.
 
@@ -295,6 +362,55 @@ def generate_asset_manifest() -> dict[str, list[str]]:
         template: sorted(list(components))
         for template, components in template_component_map.items()
     }
+
+    return manifest
+
+
+def generate_asset_manifest_v2(
+    page_stacks: list[str] | None = None,
+    layout_stacks: list[str] | None = None,
+    preset: str | None = None,
+    env: str | None = None,
+) -> AssetManifestV2:
+    """Generate a full Asset Manifest v2 by resolving stacks.
+
+    This uses the StackResolver to resolve all configured stacks into
+    a complete ResolvedAssets object.
+    """
+    # Get resolver and context
+    resolver = StackResolver()
+    context = PipelineContext()
+
+    # Get explicit stacks from template tags (would be passed in)
+    explicit_stacks: list[AssetStack] = []
+
+    # Get default stacks from settings
+    default_stacks = getattr(settings, "FUSION_DEFAULT_STACKS", ["base"])
+
+    # Resolve
+    result = resolver.resolve(
+        stacks=explicit_stacks,
+        page_stacks=page_stacks,
+        layout_stacks=layout_stacks,
+        default_stacks=default_stacks,
+        preset=preset,
+        env=env,
+    )
+
+    # Convert to ResolvedAssets
+    resolved_assets = resolver.to_resolved_assets(result.entries)
+
+    # Build manifest
+    manifest = AssetManifestV2(
+        env=Environment(env) if env else Environment.PROD,
+        preset=preset,
+        resolved=resolved_assets,
+    )
+
+    # Add stack definitions
+    all_stacks = resolver._get_all_stack_definitions()
+    for name, stack in all_stacks.items():
+        manifest.stacks[name] = stack.to_dict()
 
     return manifest
 
@@ -324,3 +440,7 @@ def default_manifest_path() -> Path:
     else:
         # Fallback for when STATIC_ROOT is not set
         return Path("components-asset-manifest.json")
+
+
+# Import Environment for type hint
+from django_fusion.config.asset_stacks import Environment  # noqa: E402

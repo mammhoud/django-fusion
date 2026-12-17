@@ -32,7 +32,7 @@ pip install -e ".[test]"
 
 There is no path prefix to install from: this repository **is** the library, so
 `pip install -e .` from the clone root is the whole story. To publish a release,
-see [DF-023 Publishing](./23-publishing.md).
+see [DF-023 Publishing](23-publishing.md).
 
 ## Add to `INSTALLED_APPS`
 
@@ -72,7 +72,7 @@ INSTALLED_APPS = [
 
 ## Register the `{% comp %}` template tag globally
 
-By registering `django_fusion.comp.templatetags.components` in `builtins`,
+By registering `django_fusion.comp.tags.components` in `builtins`,
 you avoid having to write `{% load components %}` in every template:
 
 ```python
@@ -89,7 +89,7 @@ TEMPLATES = [
                 "django.contrib.messages.context_processors.messages",
             ],
             "builtins": [
-                "django_fusion.comp.templatetags.components",
+                "django_fusion.comp.tags.components",
             ],
         },
     },
@@ -143,7 +143,7 @@ urlpatterns = [
 
 ### Use it from a Python view
 
-The Python-side API is invocable from `comp.templatetags` and from
+The Python-side API is invocable from `comp.tags` and from
 `web.rendering.TemplateRenderer` (see COMPONENT_CASE_STUDIES.md
 *Python Entry Points* section). For a simple view:
 
@@ -200,7 +200,7 @@ See DF-005 for the full routing reference.
 
 ## What to read next
 
-- [DF-002 — Architecture](./02-architecture.md) — module map + request flow
-- [DF-003 — Component System](./03-component-system.md) — registry, fragments, lifecycle
-- [DF-004 — `{% comp %}` template tag](./04-component-tag.md) — props/slots/vars/attrs
-- [DF-005 — Routing](./05-routing.md) — `Site`, `Application`, `Viewset`, fragments
+- [DF-002 — Architecture](02-architecture.md) — module map + request flow
+- [DF-003 — Component System](03-component-system.md) — registry, fragments, lifecycle
+- [DF-004 — `{% comp %}` template tag](04-component-tag.md) — props/slots/vars/attrs
+- [DF-005 — Routing](05-routing.md) — `Site`, `Application`, `Viewset`, fragments

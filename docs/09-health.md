@@ -115,5 +115,5 @@ urlpatterns = [path("health/", ProbedHealthCheckView.as_view())]
 
 ## Cross-references
 
-- [DF-007 Configuration](./07-configuration.md) — middleware ordering
-- [DF-014 FAQ](./14-faq.md) — common health-check failures
+- [DF-007 Configuration](07-configuration.md) — middleware ordering
+- [DF-014 FAQ](14-faq.md) — common health-check failures

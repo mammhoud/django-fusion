@@ -66,18 +66,29 @@ class BuilderPage(Page):
             '{"company": {"name": "Custom Platforms"}} resolves {{ company.name }}.'
         ),
     )
+    asset_stacks = models.JSONField(
+        default=list,
+        blank=True,
+        verbose_name=_("Asset stacks"),
+        help_text=_(
+            "Named asset stacks to include on this page (overrides FUSION_DEFAULT_STACKS). "
+            "Example: [\"base\", \"tailwind4\", \"landing\"]. "
+            "Leave empty to use project defaults."
+        ),
+    )
     sections = StreamField(
         BUILDER_SECTION_BLOCKS,
         use_json_field=True,
         blank=True,
         verbose_name=_("Sections"),
-        help_text=_("Compose the page from the shared fu-* section components."),
+        help_text=_("Compose the page from the shared op-* section components."),
     )
 
     template = "builder/page.html"
 
     content_panels = Page.content_panels + [
         FieldPanel("template_context", classname="collapsible"),
+        FieldPanel("asset_stacks", classname="collapsible"),
         FieldPanel("sections"),
     ]
 

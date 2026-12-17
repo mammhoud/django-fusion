@@ -43,7 +43,7 @@ published package. Removed:
   `.env.local.example`, `.dockerignore`, `features-and-pages.xlsx`, and a stray
   empty `root` file.
 - **Agent tooling**: `.agents/` (MCP server, skills, prompt catalog).
-- **Monorepo CI** (`.github/workflows/deploy-ci.yml`, `formint-client-ci.yml`,
+- **Monorepo CI** (`.github/workflows/deploy-ci.yml`, `operit-client-ci.yml`,
   `js-test.yml`, `fusion-ci.yml`, `lint-quality.yml`, `pytest-core.yml`,
   `check-extras.yml`) and the `deploy-preflight` composite action. Replaced by a
   library-scoped `.github/workflows/ci.yml`.
@@ -307,7 +307,7 @@ resolve, and `tests/test_docs_links.py` keeps them resolving.
   All handlers, tools, views, and URLs were copied to the new location with
   forward-import shims left in the old package. No public API breakage.
 - **Designer is project-generic.** Hardcoded project enums
-  (`["precis-landing", "precis", "formint"]`) were removed from `tools.py` and
+  (`["precis-landing", "precis", "operit"]`) were removed from `tools.py` and
   `website.py`. The `project` field is now `{"type": "string", "minLength": 1}`
   — the designer works with any project. Projects customize audit guidance
   via `FUSION_AUDIT_GUIDANCE` in their Django settings.

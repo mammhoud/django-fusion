@@ -26,9 +26,9 @@ browserEndpoint(); the Django road is same-origin and falls back to
 '/apis/brand/'). BrandPage.display_mode (page / modal / both) decides whether
 the "Full brand page" link is offered.
 
-Markup note: inline hsl(var(--fu-*)) styles are used deliberately — the
+Markup note: inline hsl(var(--op-*)) styles are used deliberately — the
 Astro road cannot rely on Tailwind scanning a partial that lives in
-libs/django-fusion, and the --fu-* design tokens are identical on both roads.
+libs/django-fusion, and the --op-* design tokens are identical on both roads.
 -->
 <div
   x-data="{
@@ -119,33 +119,33 @@ libs/django-fusion, and the --fu-* design tokens are identical on both roads.
     aria-label="Brand"
     @click.self="open = false"
   >
-    <div style="width:100%;max-width:34rem;max-height:85dvh;overflow-y:auto;border:1px solid hsl(var(--fu-border));border-radius:1rem;background:hsl(var(--fu-card));box-shadow:0 25px 60px rgba(0,0,0,.25);">
-      <div x-show="loading" x-cloak style="padding:3rem;text-align:center;font-family:'JetBrains Mono',monospace;font-size:.7rem;text-transform:uppercase;letter-spacing:.14em;color:hsl(var(--fu-muted));">loading brand…</div>
+    <div style="width:100%;max-width:34rem;max-height:85dvh;overflow-y:auto;border:1px solid hsl(var(--op-border));border-radius:1rem;background:hsl(var(--op-card));box-shadow:0 25px 60px rgba(0,0,0,.25);">
+      <div x-show="loading" x-cloak style="padding:3rem;text-align:center;font-family:'JetBrains Mono',monospace;font-size:.7rem;text-transform:uppercase;letter-spacing:.14em;color:hsl(var(--op-muted));">loading brand…</div>
 
       <template x-if="!loading && board">
         <div>
           <!-- Lockup -->
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:1.5rem;border-bottom:1px solid hsl(var(--fu-border));">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:1.5rem;border-bottom:1px solid hsl(var(--op-border));">
             <div style="display:flex;align-items:center;gap:.9rem;">
               <span class="product-logo" :data-brand="(board.brand || 'formints').toLowerCase()" style="width:2.75rem;height:2.75rem;">
                 <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" x-html="marks[board.mark] || marks['orbit']"></svg>
               </span>
               <div>
                 <p class="tag-marker" style="margin:0 0 .2rem;">brand · identity</p>
-                <h2 style="margin:0;font-family:'Bricolage Grotesque',sans-serif;font-size:1.35rem;font-weight:700;color:hsl(var(--fu-ink));" x-text="board.name"></h2>
-                <p style="margin:.15rem 0 0;font-family:'JetBrains Mono',monospace;font-size:.6rem;text-transform:uppercase;letter-spacing:.14em;color:hsl(var(--fu-muted));" x-text="board.role"></p>
+                <h2 style="margin:0;font-family:'Bricolage Grotesque',sans-serif;font-size:1.35rem;font-weight:700;color:hsl(var(--op-ink));" x-text="board.name"></h2>
+                <p style="margin:.15rem 0 0;font-family:'JetBrains Mono',monospace;font-size:.6rem;text-transform:uppercase;letter-spacing:.14em;color:hsl(var(--op-muted));" x-text="board.role"></p>
               </div>
             </div>
-            <button type="button" @click="close()" aria-label="Close" style="background:none;border:none;cursor:pointer;color:hsl(var(--fu-muted));padding:.35rem;">
+            <button type="button" @click="close()" aria-label="Close" style="background:none;border:none;cursor:pointer;color:hsl(var(--op-muted));padding:.35rem;">
               <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
             </button>
           </div>
 
           <!-- Construction geometry on the blueprint grid -->
-          <div style="position:relative;display:grid;place-items:center;min-height:10rem;background-image:linear-gradient(hsl(var(--fu-border) / .55) 1px,transparent 1px),linear-gradient(90deg,hsl(var(--fu-border) / .55) 1px,transparent 1px);background-size:1rem 1rem;">
-            <div style="position:absolute;top:50%;left:0;right:0;height:1px;background:hsl(var(--fu-border));"></div>
-            <div style="position:absolute;left:50%;top:0;bottom:0;width:1px;background:hsl(var(--fu-border));"></div>
-            <div style="position:relative;z-index:1;box-shadow:0 0 0 6px hsl(var(--fu-card));border-radius:1rem;">
+          <div style="position:relative;display:grid;place-items:center;min-height:10rem;background-image:linear-gradient(hsl(var(--op-border) / .55) 1px,transparent 1px),linear-gradient(90deg,hsl(var(--op-border) / .55) 1px,transparent 1px);background-size:1rem 1rem;">
+            <div style="position:absolute;top:50%;left:0;right:0;height:1px;background:hsl(var(--op-border));"></div>
+            <div style="position:absolute;left:50%;top:0;bottom:0;width:1px;background:hsl(var(--op-border));"></div>
+            <div style="position:relative;z-index:1;box-shadow:0 0 0 6px hsl(var(--op-card));border-radius:1rem;">
               <span class="product-logo" :data-brand="(board.brand || 'formints').toLowerCase()" style="width:3.5rem;height:3.5rem;">
                 <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" x-html="marks[board.mark] || marks['orbit']"></svg>
               </span>
@@ -154,42 +154,42 @@ libs/django-fusion, and the --fu-* design tokens are identical on both roads.
 
           <!-- The brand story -->
           <div style="padding:1.5rem;">
-            <p style="font-family:'Bricolage Grotesque',sans-serif;font-size:1.05rem;font-weight:600;line-height:1.35;margin:0 0 1.25rem;color:hsl(var(--fu-ink));" x-text="board.essence"></p>
+            <p style="font-family:'Bricolage Grotesque',sans-serif;font-size:1.05rem;font-weight:600;line-height:1.35;margin:0 0 1.25rem;color:hsl(var(--op-ink));" x-text="board.essence"></p>
             <div style="display:grid;gap:.75rem;font-size:.8rem;">
               <div style="display:flex;gap:.75rem;align-items:baseline;">
-                <span style="flex:none;width:5.5rem;font-family:'JetBrains Mono',monospace;font-size:.6rem;text-transform:uppercase;letter-spacing:.14em;color:hsl(var(--fu-muted));">metaphor</span>
-                <span style="color:hsl(var(--fu-ink) / .85);" x-text="board.metaphor"></span>
+                <span style="flex:none;width:5.5rem;font-family:'JetBrains Mono',monospace;font-size:.6rem;text-transform:uppercase;letter-spacing:.14em;color:hsl(var(--op-muted));">metaphor</span>
+                <span style="color:hsl(var(--op-ink) / .85);" x-text="board.metaphor"></span>
               </div>
               <div style="display:flex;gap:.75rem;align-items:baseline;">
-                <span style="flex:none;width:5.5rem;font-family:'JetBrains Mono',monospace;font-size:.6rem;text-transform:uppercase;letter-spacing:.14em;color:hsl(var(--fu-muted));">construction</span>
-                <span style="color:hsl(var(--fu-ink) / .85);" x-text="board.construction"></span>
+                <span style="flex:none;width:5.5rem;font-family:'JetBrains Mono',monospace;font-size:.6rem;text-transform:uppercase;letter-spacing:.14em;color:hsl(var(--op-muted));">construction</span>
+                <span style="color:hsl(var(--op-ink) / .85);" x-text="board.construction"></span>
               </div>
               <div style="display:flex;gap:.75rem;align-items:baseline;">
-                <span style="flex:none;width:5.5rem;font-family:'JetBrains Mono',monospace;font-size:.6rem;text-transform:uppercase;letter-spacing:.14em;color:hsl(var(--fu-muted));">voice</span>
-                <span style="color:hsl(var(--fu-ink) / .85);" x-text="board.voice"></span>
+                <span style="flex:none;width:5.5rem;font-family:'JetBrains Mono',monospace;font-size:.6rem;text-transform:uppercase;letter-spacing:.14em;color:hsl(var(--op-muted));">voice</span>
+                <span style="color:hsl(var(--op-ink) / .85);" x-text="board.voice"></span>
               </div>
               <div style="display:flex;gap:.75rem;align-items:center;">
-                <span style="flex:none;width:5.5rem;font-family:'JetBrains Mono',monospace;font-size:.6rem;text-transform:uppercase;letter-spacing:.14em;color:hsl(var(--fu-muted));">palette</span>
+                <span style="flex:none;width:5.5rem;font-family:'JetBrains Mono',monospace;font-size:.6rem;text-transform:uppercase;letter-spacing:.14em;color:hsl(var(--op-muted));">palette</span>
                 <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:.4rem;width:100%;" x-effect="resolveHexes(board)">
                   <template x-for="(swatch, i) in (board.swatches || [])" :key="i">
                     <div style="display:flex;flex-direction:column;gap:.2rem;min-width:0;" :title="swatch.token">
-                      <div data-swatch-chip style="aspect-ratio:1;border-radius:.375rem;border:1px solid hsl(var(--fu-border));" :style="swatch.style"></div>
-                      <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;font-family:'JetBrains Mono',monospace;font-size:.55rem;text-transform:uppercase;letter-spacing:.08em;color:hsl(var(--fu-muted));" x-text="swatch.token"></span>
-                      <span data-swatch-hex x-cloak x-show="!/^#[0-9a-fA-F]{6}$/.test(swatch.token || '')" @click="copyHex($event)" role="button" tabindex="0" title="Copy colour" style="cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;font-family:'JetBrains Mono',monospace;font-size:.5rem;color:hsl(var(--fu-link) / .8);transition:color .2s;"></span>
+                      <div data-swatch-chip style="aspect-ratio:1;border-radius:.375rem;border:1px solid hsl(var(--op-border));" :style="swatch.style"></div>
+                      <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;font-family:'JetBrains Mono',monospace;font-size:.55rem;text-transform:uppercase;letter-spacing:.08em;color:hsl(var(--op-muted));" x-text="swatch.token"></span>
+                      <span data-swatch-hex x-cloak x-show="!/^#[0-9a-fA-F]{6}$/.test(swatch.token || '')" @click="copyHex($event)" role="button" tabindex="0" title="Copy colour" style="cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;font-family:'JetBrains Mono',monospace;font-size:.5rem;color:hsl(var(--op-link) / .8);transition:color .2s;"></span>
                     </div>
                   </template>
                 </div>
               </div>
             </div>
-            <div style="display:flex;flex-wrap:wrap;gap:.75rem;margin-top:1.25rem;border-top:1px solid hsl(var(--fu-border));padding-top:1rem;">
-              <a :href="board.href || '/products/'" style="font-family:'JetBrains Mono',monospace;font-size:.7rem;text-transform:uppercase;letter-spacing:.14em;color:hsl(var(--fu-link));text-decoration:none;">See the product →</a>
-              <a href="/brand/" style="font-family:'JetBrains Mono',monospace;font-size:.7rem;text-transform:uppercase;letter-spacing:.14em;color:hsl(var(--fu-muted));text-decoration:none;">Full brand page →</a>
+            <div style="display:flex;flex-wrap:wrap;gap:.75rem;margin-top:1.25rem;border-top:1px solid hsl(var(--op-border));padding-top:1rem;">
+              <a :href="board.href || '/products/'" style="font-family:'JetBrains Mono',monospace;font-size:.7rem;text-transform:uppercase;letter-spacing:.14em;color:hsl(var(--op-link));text-decoration:none;">See the product →</a>
+              <a href="/brand/" style="font-family:'JetBrains Mono',monospace;font-size:.7rem;text-transform:uppercase;letter-spacing:.14em;color:hsl(var(--op-muted));text-decoration:none;">Full brand page →</a>
             </div>
           </div>
         </div>
       </template>
 
-      <div x-show="!loading && !board" x-cloak style="padding:3rem;text-align:center;font-size:.8rem;color:hsl(var(--fu-muted));">No brand data for this product yet.</div>
+      <div x-show="!loading && !board" x-cloak style="padding:3rem;text-align:center;font-size:.8rem;color:hsl(var(--op-muted));">No brand data for this product yet.</div>
     </div>
   </div>
 </div>

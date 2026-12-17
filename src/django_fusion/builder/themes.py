@@ -6,7 +6,7 @@ Theme catalog for the landing builder.
 
 The values are the ``data-theme`` keys of the shared theme engine
 (``projects/assets/theme/``). A page stores one of these keys; the renderer
-emits ``data-theme="…"`` on ``<html>`` so the active theme's ``--fu-token-*``
+emits ``data-theme="…"`` on ``<html>`` so the active theme's ``--op-token-*``
 remap applies. ``default`` is the engine's base theme and emits no attribute.
 """
 

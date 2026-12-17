@@ -1,7 +1,7 @@
 # Dynamic Template Fields (DF-022)
 
 > **Status:** ✅ Exists · **Source:** `src/django_fusion/template_fields/`
-> **Spec:** `docs/features/template-fields/` (architecture, models, workflow,
+> **Spec:** `docs/documentation/features/template-fields/` (architecture, models, workflow,
 > security, examples)
 
 ## Purpose

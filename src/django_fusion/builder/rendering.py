@@ -12,7 +12,7 @@ The landing builder renderer.
    value against the page's ``template_context``, with URL sanitization on
    href-like keys.
 3. Rendering each section through its ``builder/sections/<type>.html``
-   partial (composing the shared ``fu-*`` component classes).
+   partial (composing the shared ``op-*`` component classes).
 4. Exposing a JSON payload (``to_dict``) for the data-API road and a
    preview-issues report for the editor.
 """
@@ -25,6 +25,8 @@ from django.template.loader import render_to_string
 from wagtail.models import Page
 
 from django_fusion.template_fields import TemplateFieldEngine, sanitize_url
+from django_fusion.config.asset_pipeline import get_pipeline_registry, PipelineContext, StackResolver
+from django_fusion.config.assets import get_default_stacks_setting
 
 #: Section template name for a block type.
 SECTION_TEMPLATE = "builder/sections/{type}.html"
@@ -184,11 +186,36 @@ class BuilderRenderer:
         return " ".join(attrs)
 
     def css_urls(self) -> list[str]:
-        """Resolved URLs for the builder's default stylesheets.
+        """Resolved URLs for the builder page's asset stacks.
 
-        Products override the page template's ``builder_css``/``theme_css``
-        blocks to load their full compiled theme instead.
+        Uses the v2 asset stack resolver if FUSION_ASSET_STACKS is configured.
+        Falls back to the default builder stylesheets if not configured.
+
+        Returns:
+            List of CSS URLs for the page.
         """
+        # Try v2 asset stack resolver first
+        page_stacks = getattr(self.page, "asset_stacks", None) or []
+        if page_stacks:
+            try:
+                registry = get_pipeline_registry()
+                resolver = StackResolver(registry)
+                context = PipelineContext()
+                default_stacks = get_default_stacks_setting()
+
+                result = resolver.resolve(
+                    page_stacks=page_stacks,
+                    default_stacks=default_stacks,
+                )
+                resolved = resolver.to_resolved_assets(result.entries)
+
+                # Return top CSS assets
+                return [entry.url for entry in resolved.top.get("css", [])]
+            except Exception:
+                # Fall through to default
+                pass
+
+        # Fallback to default builder stylesheets
         return [_safe_static(path) for path in _DEFAULT_CSS]
 
     # ── sections ───────────────────────────────────────────────────────────
@@ -263,6 +290,12 @@ class BuilderRenderer:
 
     def to_dict(self) -> dict[str, Any]:
         """The JSON payload consumed by the data-API road and Astro clients."""
+        page_stacks = getattr(self.page, "asset_stacks", None) or []
+        asset_stacks_info = {
+            "page_stacks": page_stacks,
+            "default_stacks": get_default_stacks_setting(),
+        }
+
         return {
             "id": self.page.pk,
             "slug": self.page.slug or "home",
@@ -277,6 +310,7 @@ class BuilderRenderer:
             "sections": self.sections(),
             "preview": self.preview,
             "issues": self.preview_issues(),
+            "asset_stacks": asset_stacks_info,
         }
 
 

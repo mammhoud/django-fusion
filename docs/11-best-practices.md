@@ -22,7 +22,7 @@
 
 - **Prefer bare-context-var access** — since 0.5.0 a declared `{% prop name %}`
   is exposed both as `{{ props.name }}` and as `{{ name }}` (see
-  [DF-018 §2](./18-render-contract.md)). Pick one form per component and
+  [DF-018 §2](18-render-contract.md)). Pick one form per component and
   stick to it; mixing `{{ props.x }}` and `{{ x }}` in the same template is
   legal but harder to read.
 - **Pass shadowed names explicitly** — a declared-but-unpassed prop

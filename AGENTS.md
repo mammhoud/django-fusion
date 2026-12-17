@@ -134,7 +134,7 @@ Two gotchas, both already handled in `tests/conftest.py` — do not undo them:
 
 ## Release
 
-Releases are documented in [`docs/23-publishing.md`](./docs/23-publishing.md).
+Releases are documented in [`docs/23-publishing.md`](docs/23-publishing.md).
 `pyproject.toml`, `src/django_fusion/__init__.py`, and `CHANGELOG.md` must agree
 on the version. Do not push a tag or publish to PyPI unless explicitly asked.
 

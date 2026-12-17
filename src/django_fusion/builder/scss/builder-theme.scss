@@ -3,7 +3,7 @@
    ─────────────────────────────────────────────────────────────────────
    A lean build of the shared theme engine (projects/assets/theme/) for
    the builder's own preview. It imports every theme's token file plus
-   only the fu-* components the builder section templates compose, so
+   only the op-* components the builder section templates compose, so
    switching data-theme on a builder page re-skins the preview.
 
    Consuming products should instead compile their full theme SCSS
@@ -16,30 +16,30 @@
    ═══════════════════════════════════════════════════════════════════ */
 
 /* ── All theme token files (so every data-theme value resolves) ── */
-@import 'default/tokens/fu-default-theme';
-@import 'lms/tokens/fu-lms-theme';
-@import 'crm/tokens/fu-crm-theme';
-@import 'pos/tokens/fu-pos-theme';
-@import 'saas/tokens/fu-saas-theme';
-@import 'enterprise/tokens/fu-enterprise-theme';
-@import 'corporate/tokens/fu-corporate-theme';
-@import 'educational/tokens/fu-educational-theme';
-@import 'retail/tokens/fu-retail-theme';
-@import 'minimal/tokens/fu-minimal-theme';
-@import 'dark/tokens/fu-dark-theme';
-@import 'contrast/tokens/fu-contrast-theme';
+@import 'default/tokens/op-default-theme';
+@import 'lms/tokens/op-lms-theme';
+@import 'crm/tokens/op-crm-theme';
+@import 'pos/tokens/op-pos-theme';
+@import 'saas/tokens/op-saas-theme';
+@import 'enterprise/tokens/op-enterprise-theme';
+@import 'corporate/tokens/op-corporate-theme';
+@import 'educational/tokens/op-educational-theme';
+@import 'retail/tokens/op-retail-theme';
+@import 'minimal/tokens/op-minimal-theme';
+@import 'dark/tokens/op-dark-theme';
+@import 'contrast/tokens/op-contrast-theme';
 
 /* ── Components the builder templates compose ── */
-@import 'default/components/fu-btn';
-@import 'default/components/fu-card';
-@import 'default/components/fu-badge';
-@import 'default/components/fu-section-title';
-@import 'default/components/fu-pricing';
-@import 'default/components/fu-accordion';
-@import 'default/components/fu-counter';
-@import 'default/components/fu-header';
-@import 'default/components/fu-footer';
+@import 'default/components/op-btn';
+@import 'default/components/op-card';
+@import 'default/components/op-badge';
+@import 'default/components/op-section-title';
+@import 'default/components/op-pricing';
+@import 'default/components/op-accordion';
+@import 'default/components/op-counter';
+@import 'default/components/op-header';
+@import 'default/components/op-footer';
 
 /* ── Theme engine: semantic aliases + runtime switching ── */
-@import 'engine/fu-tokens';
-@import 'engine/fu-engine';
+@import 'engine/op-tokens';
+@import 'engine/op-engine';

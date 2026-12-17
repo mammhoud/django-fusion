@@ -64,7 +64,7 @@ make dist && make check-dist
 
 ## Documentation
 
-Docs use stable `DF-0NN` IDs from [`docs/INDEX.md`](./docs/INDEX.md). When you
+Docs use stable `DF-0NN` IDs from [`docs/INDEX.md`](docs/INDEX.md). When you
 change code or add a feature:
 
 1. Find the matching `DF-0NN` row in `docs/INDEX.md`.
@@ -143,7 +143,7 @@ Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html) and
 
 The full runbook — version bump, build, `twine check`, wheel smoke test,
 TestPyPI rehearsal, production upload, trusted publishing, and rollback — is
-[**DF-023 Publishing**](./docs/23-publishing.md). The short path:
+[**DF-023 Publishing**](docs/23-publishing.md). The short path:
 
 ```bash
 make version        # confirm pyproject.toml, __init__.py, and the changelog agree

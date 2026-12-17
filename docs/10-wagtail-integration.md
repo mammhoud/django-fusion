@@ -206,9 +206,9 @@ register_snippet(EmailTemplateViewSet)
 
 ## Cross-references
 
-- [DF-005 Routing](./05-routing.md) — non-snippet Wagtail integration via viewsets
-- [DF-002 Architecture](./02-architecture.md) — module boundaries
-- [DF-018 Slot & Prop Render Contract](./18-render-contract.md) — how a block's
+- [DF-005 Routing](05-routing.md) — non-snippet Wagtail integration via viewsets
+- [DF-002 Architecture](02-architecture.md) — module boundaries
+- [DF-018 Slot & Prop Render Contract](18-render-contract.md) — how a block's
   fragment renders
 
 ---

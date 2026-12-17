@@ -4,17 +4,17 @@
 // Styles for the fusion base templates (``base.html``, ``base_fragment.html``).
 // Provides the structural grid: header, sidebar, main content, footer.
 //
-// BEM blocks: .fu-layout, .fu-header, .fu-sidebar, .fu-main, .fu-footer
+// BEM blocks: .op-layout, .op-header, .op-sidebar, .op-main, .op-footer
 // ============================================================================
 
 // ── Layout wrapper ─────────────────────────────────────────────────────────
-.fu-layout {
+.op-layout {
   display: flex;
   flex-direction: column;
   min-height: 100vh;
-  font-family: var(--fu-font-body);
-  color: var(--fu-color-text-primary);
-  background-color: var(--fu-color-surface);
+  font-family: var(--op-font-body);
+  color: var(--op-color-text-primary);
+  background-color: var(--op-color-surface);
 
   // ── Two-column variant ──────────────────────────────────────────────────
   &--sidebar {
@@ -37,25 +37,25 @@
 }
 
 // ── Header ─────────────────────────────────────────────────────────────────
-.fu-header {
+.op-header {
   grid-area: header;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--fu-space-4);
-  padding: var(--fu-space-3) var(--fu-space-5);
-  border-bottom: 1px solid var(--fu-color-border);
-  background-color: var(--fu-color-surface);
+  gap: var(--op-space-4);
+  padding: var(--op-space-3) var(--op-space-5);
+  border-bottom: 1px solid var(--op-color-border);
+  background-color: var(--op-color-surface);
   z-index: 100;
 
   &__brand {
     display: flex;
     align-items: center;
-    gap: var(--fu-space-3);
-    font-size: var(--fu-font-size-lg);
-    font-weight: var(--fu-font-weight-semibold);
+    gap: var(--op-space-3);
+    font-size: var(--op-font-size-lg);
+    font-weight: var(--op-font-weight-semibold);
     text-decoration: none;
-    color: var(--fu-color-text-primary);
+    color: var(--op-color-text-primary);
   }
 
   &__logo {
@@ -66,19 +66,19 @@
   &__nav {
     display: flex;
     align-items: center;
-    gap: var(--fu-space-2);
+    gap: var(--op-space-2);
   }
 }
 
 // ── Sidebar ────────────────────────────────────────────────────────────────
-.fu-sidebar {
+.op-sidebar {
   grid-area: sidebar;
   display: flex;
   flex-direction: column;
-  gap: var(--fu-space-2);
-  padding: var(--fu-space-4);
-  border-right: 1px solid var(--fu-color-border);
-  background-color: var(--fu-color-surface-raised);
+  gap: var(--op-space-2);
+  padding: var(--op-space-4);
+  border-right: 1px solid var(--op-color-border);
+  background-color: var(--op-color-surface-raised);
   overflow-y: auto;
 
   @media (max-width: 768px) {
@@ -94,14 +94,14 @@
 }
 
 // ── Main content ───────────────────────────────────────────────────────────
-.fu-main {
+.op-main {
   grid-area: main;
-  padding: var(--fu-space-6);
+  padding: var(--op-space-6);
   overflow-y: auto;
 
   // ── Page sections ───────────────────────────────────────────────────────
   &__section {
-    margin-bottom: var(--fu-space-6);
+    margin-bottom: var(--op-space-6);
 
     &:last-child {
       margin-bottom: 0;
@@ -109,33 +109,33 @@
   }
 
   &__title {
-    font-size: var(--fu-font-size-2xl);
-    font-weight: var(--fu-font-weight-bold);
-    margin-bottom: var(--fu-space-2);
+    font-size: var(--op-font-size-2xl);
+    font-weight: var(--op-font-weight-bold);
+    margin-bottom: var(--op-space-2);
   }
 
   &__description {
-    font-size: var(--fu-font-size-base);
-    color: var(--fu-color-text-secondary);
-    margin-bottom: var(--fu-space-6);
+    font-size: var(--op-font-size-base);
+    color: var(--op-color-text-secondary);
+    margin-bottom: var(--op-space-6);
   }
 }
 
 // ── Footer ─────────────────────────────────────────────────────────────────
-.fu-footer {
+.op-footer {
   grid-area: footer;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--fu-space-4);
-  padding: var(--fu-space-3) var(--fu-space-5);
-  border-top: 1px solid var(--fu-color-border);
-  font-size: var(--fu-font-size-xs);
-  color: var(--fu-color-text-secondary);
+  gap: var(--op-space-4);
+  padding: var(--op-space-3) var(--op-space-5);
+  border-top: 1px solid var(--op-color-border);
+  font-size: var(--op-font-size-xs);
+  color: var(--op-color-text-secondary);
 }
 
 // ── Fragment wrapper (for HTMX / partial loads) ────────────────────────────
-.fu-fragment {
+.op-fragment {
   &__loading {
     opacity: 0.6;
     pointer-events: none;
@@ -143,11 +143,11 @@
   }
 
   &__error {
-    padding: var(--fu-space-4);
-    border: 1px solid var(--fu-color-error);
-    border-radius: var(--fu-radius-md);
-    background-color: var(--fu-color-error-bg);
-    color: var(--fu-color-error);
-    font-size: var(--fu-font-size-sm);
+    padding: var(--op-space-4);
+    border: 1px solid var(--op-color-error);
+    border-radius: var(--op-radius-md);
+    background-color: var(--op-color-error-bg);
+    color: var(--op-color-error);
+    font-size: var(--op-font-size-sm);
   }
 }

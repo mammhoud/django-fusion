@@ -4,21 +4,21 @@
 // Styles for ``{% comp \"button\" %}`` — a reusable button component with
 // size, colour, and variant modifiers.
 //
-// BEM block: .fu-button
+// BEM block: .op-button
 // ============================================================================
 
-.fu-button {
+.op-button {
   // ── Base ────────────────────────────────────────────────────────────────
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: var(--fu-space-2);
-  font-family: var(--fu-font-body);
-  font-weight: var(--fu-font-weight-medium);
-  font-size: var(--fu-font-size-sm);
-  line-height: var(--fu-line-height-normal);
-  padding: var(--fu-space-2) var(--fu-space-4);
-  border-radius: var(--fu-radius-md);
+  gap: var(--op-space-2);
+  font-family: var(--op-font-body);
+  font-weight: var(--op-font-weight-medium);
+  font-size: var(--op-font-size-sm);
+  line-height: var(--op-line-height-normal);
+  padding: var(--op-space-2) var(--op-space-4);
+  border-radius: var(--op-radius-md);
   border: 1px solid transparent;
   cursor: pointer;
   user-select: none;
@@ -30,7 +30,7 @@
     box-shadow 0.15s ease;
 
   &:focus-visible {
-    outline: 2px solid var(--fu-color-primary);
+    outline: 2px solid var(--op-color-primary);
     outline-offset: 2px;
   }
 
@@ -42,53 +42,53 @@
 
   // ── Variants ────────────────────────────────────────────────────────────
   &--primary {
-    background-color: var(--fu-color-primary);
-    color: var(--fu-color-primary-contrast);
+    background-color: var(--op-color-primary);
+    color: var(--op-color-primary-contrast);
 
     &:hover:not(:disabled) {
-      background-color: var(--fu-color-primary-dark);
+      background-color: var(--op-color-primary-dark);
     }
   }
 
   &--secondary {
-    background-color: var(--fu-color-secondary);
-    color: var(--fu-color-primary-contrast);
+    background-color: var(--op-color-secondary);
+    color: var(--op-color-primary-contrast);
 
     &:hover:not(:disabled) {
-      background-color: var(--fu-color-secondary-dark);
+      background-color: var(--op-color-secondary-dark);
     }
   }
 
   &--outline {
     background-color: transparent;
-    color: var(--fu-color-primary);
-    border-color: var(--fu-color-primary);
+    color: var(--op-color-primary);
+    border-color: var(--op-color-primary);
 
     &:hover:not(:disabled) {
-      background-color: var(--fu-color-primary-bg);
+      background-color: var(--op-color-primary-bg);
     }
   }
 
   &--ghost {
     background-color: transparent;
-    color: var(--fu-color-text-primary);
+    color: var(--op-color-text-primary);
 
     &:hover:not(:disabled) {
-      background-color: var(--fu-color-gray-100);
+      background-color: var(--op-color-gray-100);
     }
   }
 
   // ── Sizes ───────────────────────────────────────────────────────────────
   &--sm {
-    font-size: var(--fu-font-size-xs);
-    padding: var(--fu-space-1) var(--fu-space-3);
-    border-radius: var(--fu-radius-sm);
+    font-size: var(--op-font-size-xs);
+    padding: var(--op-space-1) var(--op-space-3);
+    border-radius: var(--op-radius-sm);
   }
 
   &--lg {
-    font-size: var(--fu-font-size-base);
-    padding: var(--fu-space-3) var(--fu-space-6);
-    border-radius: var(--fu-radius-lg);
+    font-size: var(--op-font-size-base);
+    padding: var(--op-space-3) var(--op-space-6);
+    border-radius: var(--op-radius-lg);
   }
 
   // ── Icon support ────────────────────────────────────────────────────────
@@ -111,12 +111,12 @@
       height: 1em;
       border: 2px solid currentColor;
       border-top-color: transparent;
-      border-radius: var(--fu-radius-full);
-      animation: fu-spin 0.6s linear infinite;
+      border-radius: var(--op-radius-full);
+      animation: op-spin 0.6s linear infinite;
     }
   }
 }
 
-@keyframes fu-spin {
+@keyframes op-spin {
   to { transform: rotate(360deg); }
 }

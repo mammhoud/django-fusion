@@ -306,7 +306,7 @@ means shipping the next number, not editing the old one.
 
 ## Related
 
-- [DF-000 Documentation index](./INDEX.md)
-- [DF-002 Architecture](./02-architecture.md)
-- [DF-017 Integration modes and project boundaries](./17-integration-modes.md)
+- [DF-000 Documentation index](INDEX.md)
+- [DF-002 Architecture](02-architecture.md)
+- [DF-017 Integration modes and project boundaries](17-integration-modes.md)
 - [CONTRIBUTING.md](../CONTRIBUTING.md) — day-to-day workflow and commit conventions

@@ -39,12 +39,27 @@ their legacy fallbacks are:
 |---------|--------------|---------|
 | `FUSION_RENDER_FIRST` | `FUSION_RENDER_FIRST_DEFAULT` / `COMPONENTS_FUSION_RENDER_FIRST_DEFAULT` | Global render-mode default (component HTML vs data API). |
 | `FUSION_PIPELINE` | `FUSION_ASSET_PIPELINE` | Asset-pipeline options (webpack, components, `render_first_gates_assets`). |
-| `FUSION_ASSETS` | — | Explicit top/bottom link configuration merged into the manifest. |
+| `FUSION_ASSETS` | — | Explicit top/bottom link configuration (normalized to `default` stack in v2). |
 | `FUSION_COMPONENTS` | `FUSION_COMPONENT_ASSETS` | `{"ENABLED": True}` gate for the `fusion_component_assets_json` tag. |
 | `FUSION_SKELETON` | — | App-skeleton options for `fusion_skeleton` rendering. |
 | `COMPONENTS_DIR_NAMES` | — | Component directory names (default `components`, `partials`, `tags`). |
 | `COMPONENTS_ENABLE_BLOCK_ATTRS` | — | Emit `data-block-*` attributes on components. |
 | `COMPONENTS_INCLUDE_PATH_ROOTS` | — | Template subdirs auto-registered as path-style components. |
+
+### Asset Stacks (v2) — Opt-In
+
+| Setting | Default | Purpose |
+|---------|---------|---------|
+| `FUSION_ASSET_STACKS` | `{}` | Named stack definitions (see [DF-028](28-asset-stacks-and-pipelines.md)). |
+| `FUSION_DEFAULT_STACKS` | `["base"]` | Default stack names for all pages. |
+| `FUSION_LAYOUT_STACKS` | `{}` | Layout name → stack list mapping. |
+| `FUSION_PAGE_STACKS` | `{}` | Page template path → stack list mapping. |
+| `FUSION_ASSET_LAYERS` | `{}` | Custom layer weights (merged with defaults). |
+| `FUSION_ASSET_MANIFEST` | `{}` | Manifest output: `OUTPUT_PATH`, `VERSION`, `SERVING_MODE`, `APPROACH`. |
+| `FUSION_WORKSPACE_PACKAGES` | `{}` | Workspace package → static path mapping for `package` adapter. |
+| `FUSION_ASSETS_AUTO_INJECT` | `True` | Inject `FUSION_DEFAULT_STACKS` into template context (requires context processor). |
+| `FUSION_ASSET_PRESET` | `None` | Workspace preset name (see [DF-031](31-workspace-presets.md)). |
+| `FUSION_ASSET_ENV` | `DEBUG`-derived | Environment: `dev`, `preview`, `prod`, `test`. |
 
 `DJANGO_DEBUG_CONFTEST` remains the only opt-in diagnostic (see the
 comment block under `[tool.pytest.ini_options]` in `pyproject.toml`).
@@ -53,7 +68,7 @@ comment block under `[tool.pytest.ini_options]` in `pyproject.toml`).
 > recognised. When the set changes, update this table from source — never invent
 > a name that is not present in code.
 
-## Unified asset pipeline
+## Unified Asset Pipeline (v1 — Legacy)
 
 The package exposes a single resolved asset contract through
 `django_fusion.config.assets.AssetPipelineOptions`. Sites configure source,
@@ -89,6 +104,59 @@ from django_fusion.config.manifest import load_merged_asset_manifest
 Keep `assets/` source files, webpack bundles, and `STATIC_ROOT` as separate
 filesystem locations. Do not expose source assets directly or create duplicate
 static roots.
+
+**Backward compatible:** Legacy `FUSION_ASSETS` + `FUSION_PIPELINE` are normalized to the `default` stack in v2. No breaking changes.
+
+---
+
+## Asset Stacks & Pluggable Pipelines (v2 — Recommended)
+
+New in v2.0.2: declarative asset stacks with 13 pipeline adapters (webpack, Vite, Astro, Tailwind, Bootstrap, CDN, etc.), layer ordering, variants, conditions, and page/layout selection.
+
+```python
+FUSION_ASSET_STACKS = {
+    "base": {
+        "kind": "static",
+        "layer": "reset",
+        "assets": [
+            {"url": "https://fonts.googleapis.com", "type": "preconnect", "layer": "reset"},
+            {"url": "https://fonts.gstatic.com", "type": "preconnect", "layer": "reset"},
+        ],
+    },
+    "tailwind4": {
+        "kind": "tailwind",
+        "pipeline": "vite",
+        "entry": "styles/globals.css",
+        "content": ["templates/**/*.html", "components/**/*.html"],
+        "preflight": True,
+        "layer": "framework",
+        "optional": True,
+    },
+    "webpack": {
+        "kind": "webpack",
+        "stats_file": "/path/to/bundles.json",
+        "entry": "landing",
+        "layer": "component",
+        "optional": True,
+    },
+    "components": {
+        "kind": "component",
+        "layer": "component",
+        "optional": True,
+    },
+}
+
+FUSION_DEFAULT_STACKS = ["base", "tailwind4", "webpack"]
+FUSION_LAYOUT_STACKS = {"landing": ["landing"], "dashboard": ["app"]}
+FUSION_PAGE_STACKS = {"pages/home.html": ["landing"]}
+FUSION_ASSET_MANIFEST = {"OUTPUT_PATH": "assets/manifest.json", "VERSION": 2, "SERVING_MODE": "hybrid", "APPROACH": "render"}
+FUSION_WORKSPACE_PACKAGES = {"@operit/design-system": "packages/design-system/dist"}
+FUSION_ASSETS_AUTO_INJECT = True
+FUSION_ASSET_PRESET = "webpack-tailwind4"  # or any preset
+FUSION_ASSET_ENV = None  # DEBUG-derived
+```
+
+See [DF-028](28-asset-stacks-and-pipelines.md) for complete schema, [DF-029](29-tailwind-stack.md) for Tailwind details, [DF-030](30-assets-page-layout-selection.md) for page/layout selection, and [DF-031](31-workspace-presets.md) for the 12 workspace presets.
 
 ## Dynaconf multi-environment YAML
 
@@ -178,7 +246,7 @@ environment variables.
 (`STATICFILES_DIRS`), output (`STATIC_ROOT`), media (`MEDIA_ROOT`), webpack
 bundle stats, the compiled design-system stylesheet, and deploy destinations
 (named volumes, shared-proxy) — and honors `STATIC:` overrides from the
-project cascade. See the monorepo guide `docs/guides/config-cascade.md` and
+project cascade. See the monorepo guide `docs/documentation/guides/config-cascade.md` and
 the tests in `tests/test_config_project.py` for the full contract.
 
 ## Middleware ordering
@@ -237,6 +305,6 @@ CACHES = {
 
 ## Cross-references
 
-- [DF-009 — Health checks](./09-health.md) — JSON response shape
-- [DF-005 — Routing](./05-routing.md) — `Site`, `Application`
-- [DF-008 — API Reference](./08-api-reference.md) — exact symbol list
+- [DF-009 — Health checks](09-health.md) — JSON response shape
+- [DF-005 — Routing](05-routing.md) — `Site`, `Application`
+- [DF-008 — API Reference](08-api-reference.md) — exact symbol list

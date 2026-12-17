@@ -246,7 +246,7 @@ to the email field. No redirect, no flicker, no second page load.
 
 ## Where to read more
 
-- [DF-005 Routing](./05-routing.md) — `ModelViewset` in detail
-- [DF-006 Forms & tables](./06-forms-and-tables.md) — same page reference, deeper
-- [DF-010 Wagtail](./10-wagtail-integration.md) — snippet viewsets
-- [DF-011 Best practices](./11-best-practices.md) — when to reach for each tool
+- [DF-005 Routing](05-routing.md) — `ModelViewset` in detail
+- [DF-006 Forms & tables](06-forms-and-tables.md) — same page reference, deeper
+- [DF-010 Wagtail](10-wagtail-integration.md) — snippet viewsets
+- [DF-011 Best practices](11-best-practices.md) — when to reach for each tool

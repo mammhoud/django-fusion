@@ -8,16 +8,16 @@
 
 .fusion-components {
   // Hide interactive elements
-  .fu-button,
-  .fu-modal__close,
-  .fu-nav__toggle,
-  .fu-form__actions {
+  .op-button,
+  .op-modal__close,
+  .op-nav__toggle,
+  .op-form__actions {
     display: none !important;
   }
 
   // Expand collapsed content
-  .fu-modal,
-  .fu-dropdown {
+  .op-modal,
+  .op-dropdown {
     position: static !important;
     opacity: 1 !important;
     visibility: visible !important;

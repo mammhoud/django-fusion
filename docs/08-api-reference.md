@@ -63,7 +63,7 @@ from django_fusion.routes.http.detection import (
 | `FragmentComponent` | Subclass of `RoutableComponent` that strips layout when `HX-Request: true`. |
 | `FragmentDetector`, `FragmentDetectionMixin` | Ad-hoc HTMX awareness for non-component views. |
 
-See [DF-005 Routing](./05-routing.md) for the full breakdown.
+See [DF-005 Routing](05-routing.md) for the full breakdown.
 
 ## Generic CBVs — concrete `django_fusion.fragments` modules
 
@@ -137,7 +137,7 @@ from django_fusion.contrib.admin.wagtail_hooks import AuthEmailTemplateViewSet
 from django_fusion.models.email import EmailTemplate
 ```
 
-See [DF-010 Wagtail](./10-wagtail-integration.md).
+See [DF-010 Wagtail](10-wagtail-integration.md).
 
 ## Health — `django_fusion.core.health`
 
@@ -148,7 +148,7 @@ from django_fusion.core.health.views import (
 from django_fusion.core.health.urls import urlpatterns as health_urlpatterns
 ```
 
-See [DF-009 Health](./09-health.md).
+See [DF-009 Health](09-health.md).
 
 ## Config — `django_fusion.config`
 

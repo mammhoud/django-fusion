@@ -4,10 +4,10 @@
 // Styles for ``{% comp \"modal\" %}`` — an overlay dialog with backdrop,
 // header, body, and footer sections.
 //
-// BEM block: .fu-modal
+// BEM block: .op-modal
 // ============================================================================
 
-.fu-modal {
+.op-modal {
   // ── Overlay ─────────────────────────────────────────────────────────────
   position: fixed;
   inset: 0;
@@ -15,7 +15,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: var(--fu-space-4);
+  padding: var(--op-space-4);
   opacity: 0;
   visibility: hidden;
   transition:
@@ -30,25 +30,25 @@
   &__backdrop {
     position: absolute;
     inset: 0;
-    background-color: var(--fu-color-surface-overlay);
+    background-color: var(--op-color-surface-overlay);
   }
 
   // ── Dialog ──────────────────────────────────────────────────────────────
   &__dialog {
     position: relative;
     width: 100%;
-    max-width: var(--fu-container-md);
+    max-width: var(--op-container-md);
     max-height: 85vh;
-    background-color: var(--fu-color-surface);
-    border-radius: var(--fu-radius-xl);
-    box-shadow: var(--fu-shadow-xl);
+    background-color: var(--op-color-surface);
+    border-radius: var(--op-radius-xl);
+    box-shadow: var(--op-shadow-xl);
     display: flex;
     flex-direction: column;
     overflow: hidden;
     transform: scale(0.95) translateY(10px);
     transition: transform 0.2s ease;
 
-    .fu-modal--open & {
+    .op-modal--open & {
       transform: scale(1) translateY(0);
     }
   }
@@ -58,15 +58,15 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: var(--fu-space-3);
-    padding: var(--fu-space-4) var(--fu-space-5);
-    border-bottom: 1px solid var(--fu-color-border);
+    gap: var(--op-space-3);
+    padding: var(--op-space-4) var(--op-space-5);
+    border-bottom: 1px solid var(--op-color-border);
   }
 
   &__title {
-    font-size: var(--fu-font-size-lg);
-    font-weight: var(--fu-font-weight-semibold);
-    color: var(--fu-color-text-primary);
+    font-size: var(--op-font-size-lg);
+    font-weight: var(--op-font-weight-semibold);
+    color: var(--op-color-text-primary);
     margin: 0;
   }
 
@@ -76,16 +76,16 @@
     justify-content: center;
     width: 2rem;
     height: 2rem;
-    border-radius: var(--fu-radius-full);
-    color: var(--fu-color-text-secondary);
+    border-radius: var(--op-radius-full);
+    color: var(--op-color-text-secondary);
     cursor: pointer;
     transition:
       background-color 0.15s ease,
       color 0.15s ease;
 
     &:hover {
-      background-color: var(--fu-color-gray-100);
-      color: var(--fu-color-text-primary);
+      background-color: var(--op-color-gray-100);
+      color: var(--op-color-text-primary);
     }
   }
 
@@ -93,7 +93,7 @@
   &__body {
     flex: 1;
     overflow-y: auto;
-    padding: var(--fu-space-5);
+    padding: var(--op-space-5);
   }
 
   // ── Footer ──────────────────────────────────────────────────────────────
@@ -101,19 +101,19 @@
     display: flex;
     align-items: center;
     justify-content: flex-end;
-    gap: var(--fu-space-3);
-    padding: var(--fu-space-3) var(--fu-space-5);
-    border-top: 1px solid var(--fu-color-border);
-    background-color: var(--fu-color-surface-raised);
+    gap: var(--op-space-3);
+    padding: var(--op-space-3) var(--op-space-5);
+    border-top: 1px solid var(--op-color-border);
+    background-color: var(--op-color-surface-raised);
   }
 
   // ── Sizes ───────────────────────────────────────────────────────────────
   &--sm &__dialog {
-    max-width: var(--fu-container-sm);
+    max-width: var(--op-container-sm);
   }
 
   &--lg &__dialog {
-    max-width: var(--fu-container-lg);
+    max-width: var(--op-container-lg);
   }
 
   &--fullscreen &__dialog {

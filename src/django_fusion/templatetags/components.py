@@ -12,8 +12,8 @@ register = template.Library()
 
 # Import submodules for side-effect registration.  The shared ``register``
 # is imported by each submodule so all tags end up in one library.
-from ..tags import asset, block, prop, slot, var
-from . import (  # noqa: E402
+from django_fusion.comp.tags.tags import asset, block, prop, slot, var
+from django_fusion.comp.tags.components import (  # noqa: E402
     breadcrumbs,
     calendar,
     field,
@@ -25,12 +25,12 @@ from . import (  # noqa: E402
     search,
     table,
 )
-from .breadcrumbs import breadcrumbs  # noqa: F401
-from .form import form  # noqa: F401
-from .modal import generate_modal, modal_link  # noqa: F401
-from .pagination import fragment_pagination, pagination  # noqa: F401
-from .search import search  # noqa: F401
-from .table import generate_table, generate_table_rows, table  # noqa: F401
+from django_fusion.comp.tags.components.breadcrumbs import breadcrumbs  # noqa: F401
+from django_fusion.comp.tags.components.form import form  # noqa: F401
+from django_fusion.comp.tags.components.modal import generate_modal, modal_link  # noqa: F401
+from django_fusion.comp.tags.components.pagination import fragment_pagination, pagination  # noqa: F401
+from django_fusion.comp.tags.components.search import search  # noqa: F401
+from django_fusion.comp.tags.components.table import generate_table, generate_table_rows, table  # noqa: F401
 
 __all__ = [
     "register",

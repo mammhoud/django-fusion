@@ -4,26 +4,26 @@
 // Styles for ``{% comp \"table\" %}`` — a responsive data table with
 // optional header, footer, sorting, and striped rows.
 //
-// BEM block: .fu-table
+// BEM block: .op-table
 // ============================================================================
 
-.fu-table {
+.op-table {
   // ── Base ────────────────────────────────────────────────────────────────
   width: 100%;
   border-collapse: collapse;
-  font-size: var(--fu-font-size-sm);
-  line-height: var(--fu-line-height-normal);
+  font-size: var(--op-font-size-sm);
+  line-height: var(--op-line-height-normal);
 
   // ── Header ──────────────────────────────────────────────────────────────
   thead {
-    border-bottom: 2px solid var(--fu-color-border);
+    border-bottom: 2px solid var(--op-color-border);
   }
 
   th {
-    font-weight: var(--fu-font-weight-semibold);
-    color: var(--fu-color-text-primary);
+    font-weight: var(--op-font-weight-semibold);
+    color: var(--op-color-text-primary);
     text-align: left;
-    padding: var(--fu-space-3) var(--fu-space-4);
+    padding: var(--op-space-3) var(--op-space-4);
     white-space: nowrap;
     user-select: none;
 
@@ -33,7 +33,7 @@
       transition: color 0.15s ease;
 
       &:hover {
-        color: var(--fu-color-primary);
+        color: var(--op-color-primary);
       }
     }
 
@@ -50,9 +50,9 @@
 
   // ── Body ────────────────────────────────────────────────────────────────
   td {
-    padding: var(--fu-space-3) var(--fu-space-4);
-    color: var(--fu-color-text-primary);
-    border-bottom: 1px solid var(--fu-color-border);
+    padding: var(--op-space-3) var(--op-space-4);
+    color: var(--op-color-text-primary);
+    border-bottom: 1px solid var(--op-color-border);
     vertical-align: middle;
   }
 
@@ -60,7 +60,7 @@
     transition: background-color 0.15s ease;
 
     &:hover {
-      background-color: var(--fu-color-gray-50);
+      background-color: var(--op-color-gray-50);
     }
 
     &:last-child td {
@@ -70,12 +70,12 @@
 
   // ── Variants ────────────────────────────────────────────────────────────
   &--striped tbody tr:nth-child(even) {
-    background-color: var(--fu-color-gray-50);
+    background-color: var(--op-color-gray-50);
   }
 
   &--bordered {
     th, td {
-      border: 1px solid var(--fu-color-border);
+      border: 1px solid var(--op-color-border);
     }
 
     thead {
@@ -85,7 +85,7 @@
 
   &--compact {
     th, td {
-      padding: var(--fu-space-2) var(--fu-space-3);
+      padding: var(--op-space-2) var(--op-space-3);
     }
   }
 
@@ -103,12 +103,12 @@
       }
 
       tr {
-        padding: var(--fu-space-3);
-        border-bottom: 2px solid var(--fu-color-border);
+        padding: var(--op-space-3);
+        border-bottom: 2px solid var(--op-color-border);
       }
 
       td {
-        padding: var(--fu-space-1) 0;
+        padding: var(--op-space-1) 0;
         border-bottom: none;
         display: flex;
         justify-content: space-between;
@@ -116,9 +116,9 @@
 
         &::before {
           content: attr(data-label);
-          font-weight: var(--fu-font-weight-semibold);
-          color: var(--fu-color-text-secondary);
-          font-size: var(--fu-font-size-xs);
+          font-weight: var(--op-font-weight-semibold);
+          color: var(--op-color-text-secondary);
+          font-size: var(--op-font-size-xs);
         }
       }
     }
@@ -127,17 +127,17 @@
   // ── Empty state ─────────────────────────────────────────────────────────
   &__empty {
     text-align: center;
-    padding: var(--fu-space-8) var(--fu-space-4);
-    color: var(--fu-color-text-secondary);
+    padding: var(--op-space-8) var(--op-space-4);
+    color: var(--op-color-text-secondary);
   }
 
   // ── Footer ──────────────────────────────────────────────────────────────
   tfoot {
-    border-top: 2px solid var(--fu-color-border);
+    border-top: 2px solid var(--op-color-border);
 
     td {
-      font-weight: var(--fu-font-weight-medium);
-      color: var(--fu-color-text-primary);
+      font-weight: var(--op-font-weight-medium);
+      color: var(--op-color-text-primary);
     }
   }
 }

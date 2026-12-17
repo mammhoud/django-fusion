@@ -13,7 +13,7 @@
 ## Usage
 
 ```python
-from django_fusion.comp.templatetags.tags import ...
+from django_fusion.comp.tags.tags import ...
 ```
 
 ---

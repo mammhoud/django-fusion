@@ -2,8 +2,8 @@
 {% load i18n %}
 
 {% if breadcrumbs %}
-<nav aria-label="{% trans 'Breadcrumb' %}" class="fu-breadcrumb" data-fusion-component="breadcrumb">
-  <ol class="fu-breadcrumb__list" itemscope itemtype="https://schema.org/BreadcrumbList">
+<nav aria-label="{% trans 'Breadcrumb' %}" class="op-breadcrumb" data-fusion-component="breadcrumb">
+  <ol class="op-breadcrumb__list" itemscope itemtype="https://schema.org/BreadcrumbList">
     {% for crumb in breadcrumbs %}
       {% with crumb_label=crumb.title|default:crumb.label crumb_url=crumb.url|default:crumb.href %}
       <li class="fu-breadcrumb__item{% if forloop.last %} fu-breadcrumb__item--active{% endif %}"
@@ -17,7 +17,7 @@
              hx-get="{{ crumb_url }}" hx-target="#fusion-content" hx-push-url="true">
             <span itemprop="name">{{ crumb_label }}</span>
           </a>
-          <span class="fu-breadcrumb__separator" aria-hidden="true">/</span>
+          <span class="op-breadcrumb__separator" aria-hidden="true">/</span>
         {% endif %}
       </li>
       {% endwith %}

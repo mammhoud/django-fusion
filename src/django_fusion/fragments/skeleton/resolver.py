@@ -194,10 +194,31 @@ class SkeletonResolver:
 
     @staticmethod
     def _find_template(normalised: str):
-        scanned = scan(
-            depth=3,
-            filters={},
-        )
+        """Find a template using Django's template loaders (respects APP_DIRS)."""
+        try:
+            from django.template import engines
+            from django.template.exceptions import TemplateDoesNotExist
+
+            engine = engines["django"]
+            template = engine.get_template(normalised)
+            # Read the template source from the origin file
+            origin_name = template.origin.name
+            with open(origin_name, encoding="utf-8", errors="ignore") as f:
+                content = f.read()
+            from django_fusion.fragments.analyzer.scanner import ScannedFile
+            return ScannedFile(
+                path=Path(origin_name),
+                relative_path=normalised,
+                content=content,
+            )
+        except TemplateDoesNotExist:
+            pass
+        except Exception:
+            # Fall back to scanner-based lookup if template loaders fail
+            pass
+
+        # Fallback: scanner-based lookup (TEMPLATES_DIRS only)
+        scanned = scan(depth=3, filters={})
         for sf in scanned:
             if sf.relative_path == normalised:
                 return sf

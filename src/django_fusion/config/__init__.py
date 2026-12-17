@@ -10,8 +10,12 @@ config.loader       Enhanced Dynaconf integration for Django.
 config.project      Layered project config (YAML + dotenv + env) with
                     base-URL priority resolution (front/back roads).
 config.project      staticfiles_plan() static-files read/output/deploy reference.
-config.assets       Unified component/webpack/static asset pipeline options.
-config.manifest     Component and merged webpack asset manifests.
+config.assets          Unified component/webpack/static asset pipeline options.
+config.asset_stacks    Asset stack data structures (AssetEntry, ResolvedAssets, AssetManifestV2).
+config.asset_pipeline  Pluggable asset pipeline protocol, registry, and resolver.
+config.asset_pipelines Built-in pipeline adapters (webpack, vite, astro, tailwind, etc.).
+config.manifest        Component and merged webpack asset manifests.
+config.presets         Workspace presets for asset stacks (fusion-default, webpack-tailwind4, etc.).
 
 Dynaconf Features
 -----------------

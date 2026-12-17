@@ -19,27 +19,27 @@ the consuming project (see [Base vs. customization](#base-vs-customization)).
 - **`{% comp %}` template tag** with `{% prop %}`, `{% slot %}`, `{% var %}`,
   `{{ props.* }}`, `{{ attrs }}`, and `fragment_name=` for HTMX scoping. Pure
   Django template syntax — comparable to django-bird / django-cotton.
-  ([DF-004](./docs/04-component-tag.md))
+  ([DF-004](docs/04-component-tag.md))
 - **Declarative routing** — `Site`, `Application`, `Viewset`, `ModelViewset`
   (CRUD from one class), `RoutableComponent`, `FragmentComponent`,
-  `FragmentDetector`. ([DF-005](./docs/05-routing.md))
+  `FragmentDetector`. ([DF-005](docs/05-routing.md))
 - **Fragment rendering** — request any template fragment by dotted name over
   HTTP, HTMX, Unpoly, or SSE, with one `fragment_name` contract.
-  ([DF-003](./docs/03-component-system.md))
+  ([DF-003](docs/03-component-system.md))
 - **Forms & tables** — `FormMixin`, `TableMixin`, `FormTableMixin` with a
-  template-resolution cascade. ([DF-006](./docs/06-forms-and-tables.md))
+  template-resolution cascade. ([DF-006](docs/06-forms-and-tables.md))
 - **Render contract** — render-first HTML, HTMX fragments, or a data API from
   the same view, resolved through one `FUSION_RENDER_MODE` chain.
-  ([DF-018](./docs/18-render-contract.md))
+  ([DF-018](docs/18-render-contract.md))
 - **Health checks** — `/health/`, `/health/db/`, `/health/assets/`.
-  ([DF-009](./docs/09-health.md))
+  ([DF-009](docs/09-health.md))
 - **Asset pipeline** — a webpack bundle for component SCSS/JS plus a
   backend-controlled asset manifest for decoupled frontends.
-  ([DF-016](./docs/16-assets.md))
+  ([DF-016](docs/16-assets.md))
 - **Background tasks** — broker-agnostic registration with a Dramatiq backend
   and an in-process backend for tests.
 - **Dynaconf configuration** — multi-environment YAML settings loader, plus
-  privacy/cache/middleware helpers in `contrib/`. ([DF-007](./docs/07-configuration.md))
+  privacy/cache/middleware helpers in `contrib/`. ([DF-007](docs/07-configuration.md))
 
 ## Install
 
@@ -100,7 +100,7 @@ from django_fusion.routes.core.base import Viewset
 ```
 
 The full walkthrough — middleware ordering, template-tag builtins, and a first
-fragment — is in [**DF-001 Getting Started**](./docs/01-getting-started.md).
+fragment — is in [**DF-001 Getting Started**](docs/01-getting-started.md).
 
 ## Canonical imports
 
@@ -187,7 +187,7 @@ In a Django template:
 ```
 
 Never edit generated bundles as source. Full detail in
-[DF-016](./docs/16-assets.md).
+[DF-016](docs/16-assets.md).
 
 ## Development
 
@@ -212,7 +212,7 @@ uv run --with ruff ruff check src tests
 ## Releasing
 
 Version bumps, tagging, building, and publishing are documented end to end in
-[**DF-023 Publishing**](./docs/23-publishing.md), with `make` targets:
+[**DF-023 Publishing**](docs/23-publishing.md), with `make` targets:
 
 ```bash
 make version        # print the version from pyproject.toml
@@ -224,33 +224,33 @@ make publish        # upload to PyPI (requires a clean tree at the release tag)
 
 ## Documentation
 
-The library docs live in [`docs/`](./docs/INDEX.md) with stable `DF-0NN` IDs.
+The library docs live in [`docs/`](docs/INDEX.md) with stable `DF-0NN` IDs.
 
 | ID | Topic |
 |----|-------|
-| [DF-001](./docs/01-getting-started.md) | Getting started |
-| [DF-002](./docs/02-architecture.md) | Architecture overview |
-| [DF-003](./docs/03-component-system.md) | Component system (Python) |
-| [DF-004](./docs/04-component-tag.md) | `{% comp %}` template tag |
-| [DF-005](./docs/05-routing.md) | Routing & viewsets |
-| [DF-006](./docs/06-forms-and-tables.md) | Forms & tables |
-| [DF-007](./docs/07-configuration.md) | Settings & configuration |
-| [DF-008](./docs/08-api-reference.md) | API reference |
-| [DF-009](./docs/09-health.md) | Health checks |
-| [DF-010](./docs/10-wagtail-integration.md) | Wagtail integration |
-| [DF-011](./docs/11-best-practices.md) | Best practices |
-| [DF-012](./docs/12-integration-examples.md) | Integration examples |
-| [DF-013](./docs/13-troubleshooting.md) | Troubleshooting |
-| [DF-014](./docs/14-faq.md) | FAQ |
-| [DF-015](./docs/15-viewflow-mapping.md) | Viewflow / django-material mapping |
-| [DF-016](./docs/16-assets.md) | Asset pipeline & webpack |
-| [DF-017](./docs/17-integration-modes.md) | Integration modes and project boundaries |
-| [DF-018](./docs/18-render-contract.md) | Slot & prop render contract |
-| [DF-019](./docs/19-openapi-and-filtering.md) | OpenAPI docs and viewset filtering |
-| [DF-020](./docs/20-language-contract.md) | Shared language/locale contract |
-| [DF-021](./docs/21-landing-builder.md) | Landing builder |
-| [DF-022](./docs/22-template-fields.md) | Template field engine |
-| [DF-023](./docs/23-publishing.md) | Building and publishing to PyPI |
+| [DF-001](docs/01-getting-started.md) | Getting started |
+| [DF-002](docs/02-architecture.md) | Architecture overview |
+| [DF-003](docs/03-component-system.md) | Component system (Python) |
+| [DF-004](docs/04-component-tag.md) | `{% comp %}` template tag |
+| [DF-005](docs/05-routing.md) | Routing & viewsets |
+| [DF-006](docs/06-forms-and-tables.md) | Forms & tables |
+| [DF-007](docs/07-configuration.md) | Settings & configuration |
+| [DF-008](docs/08-api-reference.md) | API reference |
+| [DF-009](docs/09-health.md) | Health checks |
+| [DF-010](docs/10-wagtail-integration.md) | Wagtail integration |
+| [DF-011](docs/11-best-practices.md) | Best practices |
+| [DF-012](docs/12-integration-examples.md) | Integration examples |
+| [DF-013](docs/13-troubleshooting.md) | Troubleshooting |
+| [DF-014](docs/14-faq.md) | FAQ |
+| [DF-015](docs/15-viewflow-mapping.md) | Viewflow / django-material mapping |
+| [DF-016](docs/16-assets.md) | Asset pipeline & webpack |
+| [DF-017](docs/17-integration-modes.md) | Integration modes and project boundaries |
+| [DF-018](docs/18-render-contract.md) | Slot & prop render contract |
+| [DF-019](docs/19-openapi-and-filtering.md) | OpenAPI docs and viewset filtering |
+| [DF-020](docs/20-language-contract.md) | Shared language/locale contract |
+| [DF-021](docs/21-landing-builder.md) | Landing builder |
+| [DF-022](docs/22-template-fields.md) | Template field engine |
+| [DF-023](docs/23-publishing.md) | Building and publishing to PyPI |
 
 ## Author & contact
 

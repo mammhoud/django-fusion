@@ -4,11 +4,11 @@
 // Utility classes for margin, padding, and gap using the spacing token scale.
 //
 // Generated patterns:
-//   .fu-m-{n}    → margin: var(--fu-space-{n})
-//   .fu-p-{n}    → padding: var(--fu-space-{n})
-//   .fu-gap-{n}  → gap: var(--fu-space-{n})
-//   .fu-mt-{n}   → margin-top
-//   .fu-pb-{n}   → padding-bottom
+//   .op-m-{n}    → margin: var(--op-space-{n})
+//   .op-p-{n}    → padding: var(--op-space-{n})
+//   .op-gap-{n}  → gap: var(--op-space-{n})
+//   .op-mt-{n}   → margin-top
+//   .op-pb-{n}   → padding-bottom
 //   etc.
 // ============================================================================
 
@@ -36,16 +36,16 @@ $p-sides: (
 
 // ── Margin utilities ──────────────────────────────────────────────────────
 @each $key in $spacing-keys {
-  .fu-m-#{$key} {
-    margin: var(--fu-space-#{$key});
+  .op-m-#{$key} {
+    margin: var(--op-space-#{$key});
   }
 }
 
 @each $side, $props in $sides {
   @each $key in $spacing-keys {
-    .fu-m#{$side}-#{$key} {
+    .op-m#{$side}-#{$key} {
       @each $prop in $props {
-        #{$prop}: var(--fu-space-#{$key});
+        #{$prop}: var(--op-space-#{$key});
       }
     }
   }
@@ -53,16 +53,16 @@ $p-sides: (
 
 // ── Padding utilities ─────────────────────────────────────────────────────
 @each $key in $spacing-keys {
-  .fu-p-#{$key} {
-    padding: var(--fu-space-#{$key});
+  .op-p-#{$key} {
+    padding: var(--op-space-#{$key});
   }
 }
 
 @each $side, $props in $p-sides {
   @each $key in $spacing-keys {
-    .fu-p#{$side}-#{$key} {
+    .op-p#{$side}-#{$key} {
       @each $prop in $props {
-        #{$prop}: var(--fu-space-#{$key});
+        #{$prop}: var(--op-space-#{$key});
       }
     }
   }
@@ -70,7 +70,7 @@ $p-sides: (
 
 // ── Gap utilities ─────────────────────────────────────────────────────────
 @each $key in $spacing-keys {
-  .fu-gap-#{$key} {
-    gap: var(--fu-space-#{$key});
+  .op-gap-#{$key} {
+    gap: var(--op-space-#{$key});
   }
 }

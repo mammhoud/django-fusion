@@ -396,11 +396,11 @@ class PostPreviewFragment(FragmentComponent):
 
 | Topic | File |
 |-------|------|
-| Component System Overview | [COMPONENT_SYSTEM.md](./03-component-system.md) |
-| Routing System | [ROUTING_SYSTEM.md](./05-routing.md) |
-| Viewflow Mapping | [VIEWFLOW_MAPPING.md](./15-viewflow-mapping.md) |
-| Forms & Tables | [FORMS_TABLES_INTEGRATION.md](./06-forms-and-tables.md) |
-| Architecture Overview | [ARCHITECTURE_OVERVIEW.md](./02-architecture.md) |
+| Component System Overview | [COMPONENT_SYSTEM.md](03-component-system.md) |
+| Routing System | [ROUTING_SYSTEM.md](05-routing.md) |
+| Viewflow Mapping | [VIEWFLOW_MAPPING.md](15-viewflow-mapping.md) |
+| Forms & Tables | [FORMS_TABLES_INTEGRATION.md](06-forms-and-tables.md) |
+| Architecture Overview | [ARCHITECTURE_OVERVIEW.md](02-architecture.md) |
 | Shared Components Inventory | `applications/assets/templates/components/AGENTS.md` |
 | django-bird (reference) | https://github.com/josemachado/django-bird |
 | django-cotton (reference) | https://django-cotton.com/docs/components |
@@ -411,9 +411,9 @@ class PostPreviewFragment(FragmentComponent):
 > exposed as **bare context variables** (`{{ name }}` in addition to
 > `{{ props.name }}`), and `{% prop name default=X %}` now applies its
 > default. If you're upgrading from ≤ 0.4.x, read
-> [DF-018 Slot & Prop Render Contract](./18-render-contract.md) first —
+> [DF-018 Slot & Prop Render Contract](18-render-contract.md) first —
 > including the shadowing migration examples.
 
 ---
 
-**Next**: See [VIEWFLOW_MAPPING.md](./15-viewflow-mapping.md) for django-material → django-fusion URL pattern mapping.
+**Next**: See [VIEWFLOW_MAPPING.md](15-viewflow-mapping.md) for django-material → django-fusion URL pattern mapping.

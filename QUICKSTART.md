@@ -268,6 +268,6 @@ get_form_table_context_data() # Returns merged form+table context
 
 ## Next: Full Documentation
 
-- [DF-006 — Forms & Tables full reference](./docs/06-forms-and-tables.md)
-- [DF-012 — Integration examples](./docs/12-integration-examples.md)
-- [DF-000 — Documentation index](./docs/INDEX.md)
+- [DF-006 — Forms & Tables full reference](docs/06-forms-and-tables.md)
+- [DF-012 — Integration examples](docs/12-integration-examples.md)
+- [DF-000 — Documentation index](docs/INDEX.md)

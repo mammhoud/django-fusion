@@ -2,7 +2,7 @@
 
 > The human-facing entry point to the package: what it is, how it is laid out,
 > how it is consumed, and where to look next. The numbered index in
-> [`INDEX.md`](./INDEX.md) remains the source of truth for the doc set.
+> [`INDEX.md`](INDEX.md) remains the source of truth for the doc set.
 
 ---
 
@@ -101,7 +101,7 @@ graph LR
 ```
 
 The library owns framework behavior. The project owns product behavior. See
-[DF-017](./17-integration-modes.md) for the full boundary rules and
+[DF-017](17-integration-modes.md) for the full boundary rules and
 [README § Base vs. customization](../README.md#base-vs-customization) for the
 short version.
 
@@ -120,11 +120,11 @@ pip install django-fusion
 ```
 
 Full walkthrough, including middleware ordering and template-tag builtins:
-[DF-001 Getting Started](./01-getting-started.md).
+[DF-001 Getting Started](01-getting-started.md).
 
 ## 5. Docs map
 
-The numbered set lives in [`INDEX.md`](./INDEX.md). Summary:
+The numbered set lives in [`INDEX.md`](INDEX.md). Summary:
 
 | Range | Topic |
 |---|---|
@@ -136,10 +136,10 @@ The numbered set lives in [`INDEX.md`](./INDEX.md). Summary:
 | DF-020 – DF-022 | Language contract, landing builder, template fields |
 | DF-023 | Build and publish to PyPI |
 
-Auxiliary references: [`00-package-guide.md`](./00-package-guide.md) (this file),
-[`COMPONENT_CASE_STUDIES.md`](./COMPONENT_CASE_STUDIES.md),
-[`COMPONENT_FORMS_TABLES.md`](./COMPONENT_FORMS_TABLES.md),
-[`DESIGNER_MCP.md`](./DESIGNER_MCP.md), [`WEBSITE_MCP.md`](./WEBSITE_MCP.md),
+Auxiliary references: [`00-package-guide.md`](00-package-guide.md) (this file),
+[`COMPONENT_CASE_STUDIES.md`](COMPONENT_CASE_STUDIES.md),
+[`COMPONENT_FORMS_TABLES.md`](COMPONENT_FORMS_TABLES.md),
+[`DESIGNER_MCP.md`](DESIGNER_MCP.md), [`WEBSITE_MCP.md`](WEBSITE_MCP.md),
 [`../QUICKSTART.md`](../QUICKSTART.md), [`../PROMPTS.md`](../PROMPTS.md).
 
 ## 6. Development workflow
@@ -153,7 +153,7 @@ Auxiliary references: [`00-package-guide.md`](./00-package-guide.md) (this file)
   register documented import paths in `tests/test_documented_import_paths.py`.
 - **Release:** bump the version in `pyproject.toml` **and**
   `src/django_fusion/__init__.py`, update `CHANGELOG.md`, then follow
-  [DF-023](./23-publishing.md).
+  [DF-023](23-publishing.md).
 
 ## 7. Version and compatibility
 

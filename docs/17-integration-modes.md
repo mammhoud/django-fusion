@@ -12,7 +12,7 @@ yours to shape:
 
 ```text
 django-fusion/                               # the installed package
-├── src/django_fusion/core/assets/           # canonical asset JSON API
+├── src/django_fusion/core/assets/           # canonical asset JSON API (v1 + v2)
 ├── src/django_fusion/core/health/           # app, DB, media, asset probes
 ├── src/django_fusion/comp/templatetags/     # fusion and component tags
 └── docs/                                    # library contracts and examples
@@ -67,9 +67,9 @@ Use this mode for:
 For HTMX, use the existing fusion rendering pipeline and `TemplateResponse`;
 do not return an asset JSON payload in place of the requested fragment.
 
-## 3. Mode B — django-fusion asset JSON API
+## 3. Mode B — django-fusion asset JSON API (v1 + v2)
 
-Use this mode when a decoupled frontend (for example Next.js) owns the page
+Use this mode when a decoupled frontend (for example Astro, Next.js) owns the page
 shell and needs a backend-controlled manifest.
 
 Mount the canonical URL module from the site URL configuration. The path is
@@ -80,7 +80,7 @@ from django.urls import include, path
 from django_fusion.core.assets import urls as assets_urls
 
 urlpatterns = [
-    path("fusion/assets/", include(assets_urls)),
+    path("apis/assets/", include(assets_urls)),
 ]
 ```
 
@@ -88,10 +88,11 @@ Current project mounts are:
 
 | Site | Asset API mount |
 |---|---|
-| LMS Fusion | `/fusion/assets/` |
+| Custom Platforms (unified) | `/apis/assets/` |
+| Platform (multi-tenant) | `/apis/assets/` |
 | CMS Fusion | `/apis/assets/` |
 
-Endpoints append to the configured mount:
+### v1 Endpoints (Backward Compatible)
 
 | Endpoint | Response |
 |---|---|
@@ -99,7 +100,21 @@ Endpoints append to the configured mount:
 | `<mount>/bottom/` | deferred JS and inline JS |
 | `<mount>/manifest/` | combined `top` and `bottom` manifest |
 
-Configure the manifest in Django settings:
+All v1 endpoints accept v2 query parameters: `?stacks=...&page=...&layout=...&preset=...&env=...`
+
+### v2 Stack-Based Endpoints (New)
+
+| Endpoint | Response |
+|---|---|
+| `<mount>/stacks/` | All configured stack definitions |
+| `<mount>/stacks/<name>/` | Single stack definition |
+| `<mount>/manifest/v2/` | Full v2 manifest with resolved assets |
+| `<mount>/presets/` | Available workspace presets |
+| `<mount>/resolve/?stacks=...&page=...&layout=...&preset=...&env=...` | Resolve specific stack combination |
+
+All v2 endpoints return `X-Fusion-Asset-Version` header for version skew detection.
+
+### Legacy Configuration (Normalized to v2 `default` stack)
 
 ```python
 FUSION_ASSETS = {
@@ -123,16 +138,116 @@ is one source of truth.
 
 | Use case | Return | Asset source |
 |---|---|---|
-| Full Django page | `TemplateResponse` / normal template | webpack loader tags or fusion tags |
+| Full Django page | `TemplateResponse` / normal template | webpack loader tags or fusion tags (v1/v2) |
 | HTMX/Unpoly fragment | fragment `TemplateResponse` with fusion headers | parent document owns bundles |
-| Next.js/SPA page | `JsonResponse` page data | `/api/fusion/assets/manifest/` |
+| Astro/Next.js/SPA page | `JsonResponse` page data | `/apis/assets/resolve/` (v2) or `/apis/assets/manifest/v2/` |
 | Health probe | `JsonResponse` with `status`, `checks`, warnings/errors | `django_fusion.core.health` |
 | Webhook/API client | explicit JSON API response | asset API only when needed |
 
 Do not mix these contracts: a fragment endpoint should not silently switch to
 JSON just because a client also needs assets.
 
-## 5. Health and shared-media boundary
+## 5. Asset Stacks & Pluggable Pipelines (v2)
+
+New in v2.0.2: declarative asset stacks with 13 pipeline adapters (webpack, Vite, Astro, Tailwind, Bootstrap, CDN, etc.), layer ordering, variants, conditions, and page/layout selection. This is an **opt-in** layer on top of the existing v1 pipeline.
+
+### Quick Start
+
+```python
+# settings.py
+FUSION_ASSET_STACKS = {
+    "base": {
+        "kind": "static",
+        "layer": "reset",
+        "assets": [
+            {"url": "https://fonts.googleapis.com", "type": "preconnect", "layer": "reset"},
+            {"url": "https://fonts.gstatic.com", "type": "preconnect", "layer": "reset"},
+        ],
+    },
+    "tailwind4": {
+        "kind": "tailwind",
+        "pipeline": "vite",
+        "entry": "styles/globals.css",
+        "content": ["templates/**/*.html", "components/**/*.html"],
+        "preflight": True,
+        "layer": "framework",
+        "optional": True,
+    },
+    "webpack": {
+        "kind": "webpack",
+        "stats_file": "/path/to/bundles.json",
+        "entry": "landing",
+        "layer": "component",
+        "optional": True,
+    },
+}
+
+FUSION_DEFAULT_STACKS = ["base", "tailwind4", "webpack"]
+FUSION_LAYOUT_STACKS = {"landing": ["landing"], "dashboard": ["app"]}
+FUSION_PAGE_STACKS = {"pages/home.html": ["landing"]}
+FUSION_ASSET_MANIFEST = {"OUTPUT_PATH": "assets/manifest.json", "VERSION": 2, "SERVING_MODE": "hybrid", "APPROACH": "render"}
+FUSION_ASSETS_AUTO_INJECT = True
+FUSION_ASSET_PRESET = "webpack-tailwind4"  # or any preset from DF-031
+```
+
+### Template Integration
+
+```django
+{% load fusion_assets %}
+
+<head>
+    {% asset_stack_top %}        {# auto-injects FUSION_DEFAULT_STACKS #}
+    {% asset_stack_top "base" "tailwind4" "landing" %}  {# explicit #}
+</head>
+<body>
+    {% block content %}{% endblock %}
+    {% asset_stack_bottom %}
+</body>
+```
+
+Requires context processor in `settings.py`:
+
+```python
+TEMPLATES[0]["OPTIONS"]["context_processors"].append(
+    "django_fusion.contrib.assets.context_processors.fusion_assets_context"
+)
+```
+
+### API Integration (Astro Example)
+
+```astro
+---
+const response = await fetch('/apis/assets/resolve/?page=pages/home.html&layout=landing');
+const { resolved } = await response.json();
+---
+
+<html>
+<head>
+    {resolved.top.css.map(url => <link rel="stylesheet" href={url} />)}
+    {resolved.top.preconnect.map(url => <link rel="preconnect" href={url} />)}
+</head>
+<body>
+    <slot />
+    {resolved.bottom.js.map(url => <script src={url} defer />)}
+</body>
+</html>
+```
+
+### Validation
+
+```bash
+# Generate manifest
+python manage.py generate_asset_manifest_v2 --check
+
+# Comprehensive validation (CI)
+python manage.py assets_check --strict --check-skew --frontend-build ./frontend/dist
+```
+
+See [DF-028](28-asset-stacks-and-pipelines.md) for complete reference, [DF-029](29-tailwind-stack.md) for Tailwind, [DF-030](30-assets-page-layout-selection.md) for page/layout selection, and [DF-031](31-workspace-presets.md) for 12 workspace presets.
+
+---
+
+## 6. Health and shared-media boundary
 
 Reusable checks now live in `django_fusion.core.health`:
 
@@ -171,7 +286,7 @@ The shared Nginx service remains infrastructure, not a Django model or asset
 registry. It serves read-only static/media mounts; Django health checks verify
 the source roots and generated bundles.
 
-## 6. Remarks and failure modes
+## 7. Remarks and failure modes
 
 - `django-webpack-loader` is optional. Install `django-fusion[webpack]` only
   for the loader mode.
@@ -184,8 +299,9 @@ the source roots and generated bundles.
   `django_fusion.core.assets` and `django_fusion.core.assets.urls`.
 - Use `fragment_name` for fragment identity. Do not invent parallel context
   keys such as `fragment`, `name`, or `fragment_slug`.
+- **Zero breaking changes** — legacy `FUSION_ASSETS`, `FUSION_PIPELINE`, `FUSION_COMPONENTS` settings continue to work unchanged.
 
-## 7. Forward work
+## 8. Forward work
 
 This chapter describes shipped integration modes only. Build-pipeline
 enhancements are kept outside this reference set. Do not add a phase table
@@ -193,7 +309,11 @@ here; a chapter that grows a roadmap is how the old plan files went stale.
 
 ## Related
 
-- [DF-009 Health checks](./09-health.md)
-- [DF-016 Assets pipeline](./16-assets.md)
-- [DF-005 Routing](./05-routing.md)
-- [DF-000 Documentation index](./INDEX.md)
+- [DF-009 Health checks](09-health.md)
+- [DF-016 Assets pipeline](16-assets.md)
+- [DF-028 Asset Stacks & Pipelines](28-asset-stacks-and-pipelines.md)
+- [DF-029 Tailwind Stack](29-tailwind-stack.md)
+- [DF-030 Page/Layout Selection](30-assets-page-layout-selection.md)
+- [DF-031 Workspace Presets](31-workspace-presets.md)
+- [DF-005 Routing](05-routing.md)
+- [DF-000 Documentation index](INDEX.md)

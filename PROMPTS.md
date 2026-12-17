@@ -99,5 +99,5 @@ commands, and documentation links
 site models in django-fusion. Do not assume an MCP endpoint can mutate files.
 Keep `ceptor-ai` optional and preserve django-fusion's framework boundaries.
 
-**Doc IDs:** `DF-000`, `docs/ai/mcp_reference.md`
+**Doc IDs:** `DF-000`, `docs/data/ai/mcp_reference.md`
 **Related Tags:** AI-assisted development, MCP, adapters, package boundaries

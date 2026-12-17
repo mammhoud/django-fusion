@@ -106,7 +106,7 @@ base class.
 
 **Symptom:** `TemplateSyntaxError: Invalid block tag on line N: 'comp'`.
 
-**Cause:** `django_fusion.comp.templatetags.components` was not added
+**Cause:** `django_fusion.comp.tags.components` was not added
 to `TEMPLATES[0]["OPTIONS"]["builtins"]`.
 
 **Fix:** Either add it to `builtins` (recommended), or
@@ -136,7 +136,7 @@ caller's slot nodelist to a string, and `SlotNode.render` fed that
 string back into a fresh `template.Template(...)` compile. Every
 `{{ }}` / `{% %}` in the slot body was therefore evaluated **twice** —
 once at fill time, once at render time. See
-[DF-018 Slot & Prop Render Contract](./18-render-contract.md) §1 for the
+[DF-018 Slot & Prop Render Contract](18-render-contract.md) §1 for the
 root cause and the code-level fix.
 
 **Fix:**
@@ -184,8 +184,8 @@ on `/health/db/`.
 
 ## Cross-references
 
-- [DF-014 FAQ](./14-faq.md) — quick fixes for the most common setup questions
-- [DF-007 Configuration](./07-configuration.md) — settings reference
-- [DF-009 Health](./09-health.md) — JSON shape and error meanings
-- [DF-018 Slot & Prop Render Contract](./18-render-contract.md) — root cause
+- [DF-014 FAQ](14-faq.md) — quick fixes for the most common setup questions
+- [DF-007 Configuration](07-configuration.md) — settings reference
+- [DF-009 Health](09-health.md) — JSON shape and error meanings
+- [DF-018 Slot & Prop Render Contract](18-render-contract.md) — root cause
   for double-rendered slots and the 0.5.0 fix

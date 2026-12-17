@@ -33,7 +33,7 @@ flowchart LR
 ## Usage Example
 
 ```python
-from django_fusion.comp.templatetags.tags import example_function
+from django_fusion.comp.tags.tags import example_function
 
 # Replace example_function with a real symbol from this package
 result = example_function()

@@ -18,7 +18,7 @@
 ## Usage
 
 ```python
-from django_fusion.comp.templatetags.components import table, form, search, pagination
+from django_fusion.comp.tags.components import table, form, search, pagination
 ```
 
 ---

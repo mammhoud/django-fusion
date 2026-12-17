@@ -21,8 +21,8 @@
   text-rendering: optimizeLegibility;
 
   // Inherit line-height from tokens
-  line-height: var(--fu-line-height-normal, 1.5);
-  color: var(--fu-color-text-primary, #111827);
+  line-height: var(--op-line-height-normal, 1.5);
+  color: var(--op-color-text-primary, #111827);
 
   // Images are responsive by default
   img,

@@ -28,12 +28,12 @@ CHANGELOG.md              ## [2.0.2]
 ```
 
 If those three disagree, stop and fix the release, do not upgrade a project onto
-it. See [DF-023 Publishing](./23-publishing.md).
+it. See [DF-023 Publishing](23-publishing.md).
 
 ## 0.5.0 — slot and prop render contract
 
 **Breaking.** The slot/prop rendering contract changed; the full description is in
-[DF-018 Render contract](./18-render-contract.md). Consumer actions:
+[DF-018 Render contract](18-render-contract.md). Consumer actions:
 
 - Re-check components that mutate props during render — props are now resolved per
   render and must not append to the definition.

@@ -163,7 +163,7 @@ Options: `template_name`, `fusion_render_first` (per-view default),
 (callables `(request) -> dict` merged into the render-first context).
 `dual_mode` is a backwards-friendly alias.
 
-**Product pattern** — formint-pro ships `fusion_dual_views.py`: read-only
+**Product pattern** — operit-pro ships `fusion_dual_views.py`: read-only
 service payloads (forecast, customer display, kiosk, purchase orders, …)
 wrapped in `fusion_view` and mounted at `/fusion/views/*`. Mutating
 endpoints stay on their raw JSON views; only the advisory/reporting
@@ -224,7 +224,7 @@ flowchart LR
 
 ## Cross-references
 
-- [DF-003 Component system](./03-component-system.md) — registry, lifecycle
-- [DF-006 Forms & tables](./06-forms-and-tables.md) — patterns for in-page CRUD
-- [DF-015 Viewflow mapping](./15-viewflow-mapping.md) — how this compares to
+- [DF-003 Component system](03-component-system.md) — registry, lifecycle
+- [DF-006 Forms & tables](06-forms-and-tables.md) — patterns for in-page CRUD
+- [DF-015 Viewflow mapping](15-viewflow-mapping.md) — how this compares to
   django-material's `Site`/`Application`/`menu_path`

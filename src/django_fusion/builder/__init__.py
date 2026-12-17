@@ -2,7 +2,7 @@
 django_fusion.builder
 =====================
 
-The landing builder — Wagtail page assembly from the shared ``fu-*``
+The landing builder — Wagtail page assembly from the shared ``op-*``
 component catalog, with theme picking and dynamic template fields.
 
 Products subclass the abstract

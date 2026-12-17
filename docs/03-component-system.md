@@ -1,6 +1,6 @@
 # Component System (Python side) — DF-003
 
-> Companion to [DF-004 `{% comp %}` template tag](./04-component-tag.md).
+> Companion to [DF-004 `{% comp %}` template tag](04-component-tag.md).
 > This doc covers the Python API.
 > Source of truth: `src/django_fusion/comp/registry.py`,
 > `src/django_fusion/comp/routes/components.py`,
@@ -173,14 +173,84 @@ See DF-014 for the most common questions. The most common gotchas:
 4. **Props are exposed twice.** Since 0.5.0 a declared `{% prop name %}`
    is available in the component template both as `{{ props.name }}`
    (the documented mapping) **and** as a bare context variable
-   `{{ name }}` (see [DF-018](./18-render-contract.md) §2). Use either
+   `{{ name }}` (see [DF-018](18-render-contract.md) §2). Use either
    form — but remember a declared-but-unpassed prop resolves to `None`
    and shadows any outer-context variable of the same name.
 
+## Component Assets (v2 Layer)
+
+In the v2 asset stack system, component assets are a dedicated layer (`component` = 60) that merges with global/page/layout stacks.
+
+### Co-located Assets
+
+Place `.css` and `.js` files next to your component template:
+
+```
+myapp/
+├── components/
+│   ├── button.html
+│   ├── button.css      # Auto-discovered
+│   └── button.js       # Auto-discovered
+```
+
+The `component` pipeline adapter (`kind: "component"`) scans registered component paths for co-located assets and adds them to the resolved manifest.
+
+### Stack Configuration
+
+```python
+FUSION_ASSET_STACKS = {
+    "components": {
+        "kind": "component",
+        "layer": "component",
+        "optional": True,
+    },
+}
+FUSION_DEFAULT_STACKS = ["base", "tailwind4", "webpack", "components"]
+```
+
+### Resolution Order
+
+```
+1. Global stacks (FUSION_DEFAULT_STACKS)
+2. Layout stacks (FUSION_LAYOUT_STACKS)
+3. Page stacks (FUSION_PAGE_STACKS / page.asset_stacks)
+4. Component layer (auto-discovered from {% comp %} on page)
+```
+
+Component assets are deduplicated against global/page stacks (first URL wins). Use `replace: True` in component asset entries to override.
+
+### Data API
+
+```bash
+GET /apis/assets/components/                    # All component→chunk map
+GET /apis/assets/components/<name>/            # Single component
+GET /apis/assets/page/<template_path>/         # Page's component chunks
+```
+
+### Template Tags
+
+```django
+{% load fusion_assets %}
+
+{# Component assets included automatically when "components" stack is active #}
+{% asset_stack_top "base" "components" %}
+{% asset_stack_bottom "webpack" "components" %}
+```
+
+### Legacy `FUSION_COMPONENTS`
+
+```python
+FUSION_COMPONENTS = {"ENABLED": True}  # Still works — normalized to component stack
+```
+
+---
+
 ## Cross-references
 
-- [DF-004 `{% comp %}` template tag](./04-component-tag.md) — every
+- [DF-004 `{% comp %}` template tag](04-component-tag.md) — every
   template-side feature (props, slots, vars, attrs, fragment_name).
-- [DF-005 Routing](./05-routing.md) — how components plug into URLs.
-- [DF-011 Best practices](./11-best-practices.md) — when to use a
+- [DF-005 Routing](05-routing.md) — how components plug into URLs.
+- [DF-011 Best practices](11-best-practices.md) — when to use a
   class-routed component versus a string-only component.
+- [DF-028 Asset Stacks & Pipelines](28-asset-stacks-and-pipelines.md) — Complete v2 reference.
+- [DF-030 Page/Layout Selection](30-assets-page-layout-selection.md) — Component layer merge.

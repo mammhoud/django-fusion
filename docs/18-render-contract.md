@@ -1,7 +1,7 @@
 # Slot & Prop Render Contract — DF-018
 
 > Introduced in **django-fusion 0.5.0** (2026-08-10).
-> This is a companion to [DF-004 `{% comp %}` template tag](./04-component-tag.md)
+> This is a companion to [DF-004 `{% comp %}` template tag](04-component-tag.md)
 > and documents the **breaking** render-contract changes shipped in 0.5.0:
 > single-render slots, bare-context-var prop exposure, and kwarg-style prop
 > defaults — plus migration examples for affected templates.
@@ -323,7 +323,7 @@ uv run pytest tests/test_slot_prop_fixes.py -q
 
 ## Cross-references
 
-- [DF-004 `{% comp %}` template tag](./04-component-tag.md) — the full
+- [DF-004 `{% comp %}` template tag](04-component-tag.md) — the full
   props/slots/vars/attrs API; DF-018 only covers the 0.5.0 render contract.
-- [DF-013 Troubleshooting](./13-troubleshooting.md) — symptom → cause → fix.
+- [DF-013 Troubleshooting](13-troubleshooting.md) — symptom → cause → fix.
 - `CHANGELOG.md` `[0.5.0] — 2026-08-10` — the breaking-change entries.

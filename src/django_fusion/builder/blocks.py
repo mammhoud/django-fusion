@@ -8,7 +8,7 @@ builder.
 Every text field may contain dynamic template fields (``{{ company.name }}``)
 that the ``BuilderRenderer`` resolves against the page's ``template_context``
 before rendering. Blocks carry no theme-specific styling — the section
-templates compose the shared ``fu-*`` component classes, so a page re-skins
+templates compose the shared ``op-*`` component classes, so a page re-skins
 instantly when its ``theme`` field changes.
 """
 
@@ -40,7 +40,7 @@ class LinkBlock(blocks.StructBlock):
 
 
 class ButtonBlock(blocks.StructBlock):
-    """CTA button in one of the shared fu-btn styles."""
+    """CTA button in one of the shared op-btn styles."""
 
     label = blocks.CharBlock(
         max_length=80,

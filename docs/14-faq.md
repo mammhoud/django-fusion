@@ -28,7 +28,7 @@ There is no `django_fusion.wagtail` package.
 
 ### Q: Can I use `{% comp %}` without `{% load components %}`?
 
-A: Yes, by adding `django_fusion.comp.templatetags.components` to
+A: Yes, by adding `django_fusion.comp.tags.components` to
 `TEMPLATES[0]["OPTIONS"]["builtins"]`. See DF-001.
 
 ### Q: Difference between `fragment_name` and `route_name`?
@@ -56,7 +56,7 @@ single reserved kwarg. See
 A: Both work since 0.5.0. A declared `{% prop name %}` is exposed
 **both** as `{{ props.name }}` (the documented mapping) and as a bare
 context variable `{{ name }}` — see
-[DF-018 §2](./18-render-contract.md). The one gotcha: a
+[DF-018 §2](18-render-contract.md). The one gotcha: a
 **declared-but-unpassed** prop resolves to `None` and shadows any
 outer-context variable of the same name, so pass values explicitly at
 call sites: `{% comp "…" name=name / %}`.
@@ -144,6 +144,6 @@ Exact-match `== "1"`; `=true` and `=yes` won't trigger.
 
 ## Where to go next
 
-- [DF-013 Troubleshooting](./13-troubleshooting.md) — symptom → cause → fix
-- [DF-011 Best practices](./11-best-practices.md) — patterns
-- [DF-012 Integration examples](./12-integration-examples.md) — end-to-end
+- [DF-013 Troubleshooting](13-troubleshooting.md) — symptom → cause → fix
+- [DF-011 Best practices](11-best-practices.md) — patterns
+- [DF-012 Integration examples](12-integration-examples.md) — end-to-end

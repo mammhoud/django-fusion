@@ -53,6 +53,25 @@ def _find_webpack_stats(project_root: Path | str | None = None) -> Path | None:
     candidates: list[Path] = []
     root = Path(project_root) if project_root else Path(".")
 
+    # First: check Django settings for explicit webpack stats path
+    try:
+        from django.conf import settings
+        # Check FUSION_PIPELINE for webpack.stats_file
+        pipeline = getattr(settings, "FUSION_PIPELINE", {}) or {}
+        webpack_cfg = pipeline.get("webpack", {}) if isinstance(pipeline, dict) else {}
+        stats_file = webpack_cfg.get("stats_file")
+        if stats_file:
+            candidates.append(Path(stats_file))
+
+        # Check FUSION_COMPONENT_ASSETS for BUNDLES_JSON_PATH
+        comp_assets = getattr(settings, "FUSION_COMPONENT_ASSETS", {}) or {}
+        bundles_json = comp_assets.get("BUNDLES_JSON_PATH")
+        if bundles_json:
+            candidates.append(Path(bundles_json))
+    except Exception:
+        pass
+
+    # Fallback: standard locations
     candidates.extend([
         root / "static" / "bundles" / "bundles.json",
         root / "static" / "webpack-stats.json",

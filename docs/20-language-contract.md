@@ -205,6 +205,6 @@ if translation is not None:
 
 ## Cross-references
 
-- [DF-007 Configuration](./07-configuration.md) — middleware ordering and settings
-- [DF-008 API Reference](./08-api-reference.md) — `DefaultLanguageMiddleware`, `language_context`
-- [DF-010 Wagtail Integration](./10-wagtail-integration.md) — `SiteLanguage`, `PageTranslation`
+- [DF-007 Configuration](07-configuration.md) — middleware ordering and settings
+- [DF-008 API Reference](08-api-reference.md) — `DefaultLanguageMiddleware`, `language_context`
+- [DF-010 Wagtail Integration](10-wagtail-integration.md) — `SiteLanguage`, `PageTranslation`
