@@ -6,10 +6,9 @@
 
 ## Documentation map
 
-| DF-025 | [`docs/25-htmx-alpine-workflows-erd.md`](25-htmx-alpine-workflows-erd.md) | HTMX + Alpine, view actions/workflows, Django-only extras, component ERD | ✅ Exists |
-
 | ID | File | Topic | Status |
 |----|------|-------|--------|
+| DF-025 | [`docs/25-htmx-alpine-workflows-erd.md`](25-htmx-alpine-workflows-erd.md) | HTMX + Alpine, view actions/workflows, Django-only extras, component ERD | ✅ Exists |
 | DF-000 | [`docs/INDEX.md`](INDEX.md) | This index | ✅ Exists |
 | DF-001 | [`docs/01-getting-started.md`](01-getting-started.md) | Getting started & installation | ✅ Exists |
 | DF-002 | [`docs/02-architecture.md`](02-architecture.md) | System architecture + Mermaid diagram | ✅ Exists |
