@@ -645,3 +645,252 @@ from metadata until its eager imports and usage are resolved."
 "Migrate built-in views/templates in small domains, keep regression coverage,
 update the docs/index/readme/changelog, and verify wheel metadata and clean
 installation matrices before release."
+
+## 12. Delivery strategy and timeline options
+
+These are planning estimates, not committed delivery dates. They assume one
+experienced maintainer, an existing test suite that can be run locally, and no
+major upstream Django/Wagtail compatibility surprises. Calendar time changes
+with team size, review latency, and the amount of legacy behavior discovered
+during Phase 0.
+
+### 12.1 Timeline choices
+
+| Option | Estimated duration | Staffing assumption | Delivery style | Risk |
+|---|---:|---|---|---|
+| A — Incremental / safest | 10–14 weeks | 1 engineer, part-time review | Sequential phases; migrate by module | Lowest integration risk, longest elapsed time |
+| B — Balanced / recommended | 7–9 weeks | 2 engineers with shared architecture ownership | Audit and packaging work overlap; staged integration | Moderate risk and good feedback cadence |
+| C — Accelerated | 4–6 weeks | 3 engineers plus dedicated reviewer/QA | Parallel workstreams with strict interfaces and daily integration | Highest merge, regression, and review risk |
+
+Do not parallelize changes to the same package metadata, routing contracts, or
+shared component registry without an explicit owner. More people do not make
+shared mutable architecture magically parallel.
+
+### 12.2 Option A — Incremental timeline
+
+| Week | Work | Exit gate |
+|---|---|---|
+| 1–2 | Phase 0 inventory, baseline tests, dependency/import graph | Audit report reviewed |
+| 3 | Phase 1 HTMX/Alpine conventions | Golden request/response tests pass |
+| 4–5 | Phase 2 view/action contracts and first migrated modules | Legacy and new views behave equivalently |
+| 6–7 | Phase 3 workflow engine and one CRUD workflow | Ordering, permissions, transaction, and idempotency tests pass |
+| 8 | Phase 4 ERD generator and protected explorer | Inventory/ERD match registered metadata |
+| 9–11 | Phase 5 Django-only isolation and extras | Minimal install and extra matrix pass |
+| 12–14 | Phase 6 migration, performance review, docs, release candidate | Release checklist complete |
+
+### 12.3 Option B — Balanced timeline (recommended)
+
+| Week | Workstream 1 | Workstream 2 | Workstream 3 |
+|---|---|---|---|
+| 1 | Repository/view/template audit | Dependency/import audit | Baseline test + benchmark harness |
+| 2 | HTMX/Alpine contract | Optional import boundary design | Benchmark baseline report |
+| 3 | Attribute helpers and component examples | Django-only core refactor | View/action contract tests |
+| 4 | Migrate first view domains | Workflow contracts and node registry | ERD inventory generator |
+| 5 | CRUD workflow integration | Dependency extras and isolated installs | ERD explorer UI/API |
+| 6 | Migrate remaining prioritized views | Wagtail/optional integration isolation | Performance comparison + regression |
+| 7 | Security, edge cases, docs | Packaging/build matrix | Release candidate and migration guide |
+| 8–9 | Contingency, fixes, supported-version matrix | Optional integrations validation | Final performance report and release |
+
+The workstreams must share stable interfaces:
+- Workstream 1 owns HTMX/Alpine conventions and view migration.
+- Workstream 2 owns workflow execution and dependency boundaries.
+- Workstream 3 owns inventory, ERD, benchmark harness, and release evidence.
+A single architecture owner approves changes to shared contracts.
+
+### 12.4 Option C — Accelerated timeline
+
+| Week | Parallel deliverables | Required control |
+|---|---|---|
+| 1 | Audit + benchmark baseline + dependency graph | Architecture owner signs off inventory |
+| 2 | HTMX/Alpine contract + optional import refactor + ERD scanner | Frozen public interfaces |
+| 3 | View/action migration + workflow engine + explorer | Daily integration and test gates |
+| 4 | Django-only matrix + workflow integration + performance runs | Dedicated regression/security review |
+| 5 | Full migration, docs, compatibility checks | Release candidate only if all gates pass |
+| 6 | Contingency, fixes, supported-version validation | No scope expansion |
+
+Option C is viable only if the repository audit finds manageable coupling and
+the team can keep separate ownership boundaries. Otherwise, it merely compresses
+the time available to discover defects.
+
+### 12.5 Mermaid Gantt blueprint
+
+The following is an illustrative schedule for Option B. It starts at project
+week 1, not a calendar date.
+
+```mermaid
+gantt
+    title django-fusion Balanced Delivery Plan
+    dateFormat YYYY-MM-DD
+    axisFormat Week %W
+    section Discovery
+    View and template inventory       :a1, 2027-01-04, 2w
+    Dependency and import audit       :a2, 2027-01-04, 2w
+    Baseline tests and benchmarks     :a3, 2027-01-04, 2w
+    section Interaction and Views
+    HTMX Alpine contract              :b1, after a1, 1w
+    Attribute helpers and view APIs   :b2, after b1, 1w
+    View migration                    :b3, after b2, 3w
+    section Workflow and ERD
+    Workflow contracts and runner     :c1, after b1, 3w
+    ERD inventory and generator       :c2, after a1, 2w
+    Protected ERD explorer            :c3, after c2, 2w
+    section Packaging
+    Optional dependency isolation     :d1, after a2, 4w
+    Django-only install matrix        :d2, after d1, 1w
+    section Verification
+    Security and regression           :e1, after b3, 1w
+    Performance comparison            :e2, after c1, 2w
+    Release candidate and docs        :e3, after d2, 2w
+```
+
+Calendar dates in the Mermaid source are placeholders for a sample start week.
+When implementation is approved, replace them with the actual kickoff date and
+recalculate the schedule from real team availability.
+
+### 12.6 Decision gates
+
+- Gate 0 — Scope: audit coverage and current behavior are understood.
+- Gate 1 — Contract: normal Django and HTMX request/response behavior is stable.
+- Gate 2 — Workflow: one representative CRUD workflow passes security and
+  transaction tests.
+- Gate 3 — Architecture explorer: generated ERD agrees with source inventory.
+- Gate 4 — Packaging: Django-only and each optional extra install independently.
+- Gate 5 — Performance: measured results meet agreed budgets or have documented
+  trade-offs and no material regression.
+- Gate 6 — Release: supported Django/Python matrix, docs, wheel metadata,
+  security, and rollback/migration guidance are approved.
+
+## 13. Potential performance reports for the blueprints
+
+Performance reporting is part of the architecture deliverable, not a final
+screenshot added after implementation. Each blueprint should state its
+hypothesis, baseline, workload, metric, target budget, measured result, and
+decision. A report must distinguish measured values from estimates.
+
+### 13.1 Report set
+
+| Report ID | Blueprint | What to measure | Comparison |
+|---|---|---|---|
+| PERF-01 | View and response modes | p50/p95/p99 latency, throughput, error rate | Full page vs HTMX fragment vs JSON |
+| PERF-02 | HTMX interaction | Request count, response bytes, DOM swap time, duplicate requests | Current templates vs standardized attributes |
+| PERF-03 | Alpine local state | JS bundle size, initialization time, interaction latency | Local Alpine state vs unnecessary server round-trips |
+| PERF-04 | Workflow engine | Total duration, per-node duration, node overhead, allocations | Direct view path vs workflow path |
+| PERF-05 | Component rendering | Cold/warm render time, template lookup, cache hit ratio | Existing component rendering vs optimized path |
+| PERF-06 | Django-only packaging | Install time, wheel size, import time, dependency count | Current base vs Django-only base |
+| PERF-07 | Optional integrations | Import/startup overhead and feature-specific latency | Base install vs each selected extra |
+| PERF-08 | Database behavior | Query count, query duration, rows read, transaction duration | Existing CRUD vs migrated workflow |
+| PERF-09 | Streaming/SSE | Time to first event, event delay, open connections, memory per connection | Current SSE path vs any proposed optimization |
+| PERF-10 | Runtime resource use | RSS, CPU, event-loop/thread usage, worker saturation | Same workload and deployment settings |
+
+### 13.2 Required benchmark scenarios
+
+Use a repeatable workload and record:
+- Python and Django versions, OS, CPU, RAM, database and version.
+- Debug mode, worker count, ASGI/WSGI server, concurrency, and cache state.
+- Dataset size, endpoint mix, authentication mode, and request payload sizes.
+- Warm-up duration, measurement duration, number of repetitions, and confidence
+  interval or run-to-run spread.
+- Commit SHA, dependency lock hash, benchmark script version, and configuration.
+
+At minimum benchmark these paths:
+1. Standard Django full-page view.
+2. Same view returning an HTMX fragment.
+3. Same view returning JSON/data.
+4. Same action executed directly and through the workflow runner.
+5. Component render cold and warm.
+6. Django-only startup/import and startup with each optional extra.
+7. Database-heavy CRUD at low and representative concurrency.
+8. SSE only if the deployment actually uses SSE.
+
+Never compare different payloads, database states, cache states, worker counts,
+or security checks and call the result a framework speedup.
+
+### 13.3 Suggested initial performance budgets
+
+These are provisional engineering budgets to validate against the current
+baseline. They are not claims about current django-fusion performance.
+
+| Area | Initial budget / guardrail |
+|---|---|
+| Workflow overhead | p95 overhead no more than 10% over the equivalent direct path for a workflow with 3–5 lightweight nodes |
+| HTMX fragment payload | At least 30% smaller than the equivalent full-page response for representative fragment interactions |
+| Duplicate interactions | Zero duplicate mutation requests in tested rapid-click/retry scenarios |
+| View latency regression | No more than 5% p95 regression for unchanged non-workflow views |
+| Component warm render | No more than 5% p95 regression versus baseline |
+| Django-only import | No optional integration imported during a clean minimal install |
+| Base distribution | Django is the only runtime dependency in wheel metadata |
+| Database queries | No unexplained query-count increase for migrated CRUD actions |
+| Error rate | No increase under the same load and test conditions |
+| Memory | No unbounded growth during sustained request/stream tests |
+
+Targets must be reviewed after Phase 0. If the existing baseline is already
+outside a proposed budget, record the baseline and prioritize realistic
+improvements rather than manipulating the test to produce a green chart.
+
+### 13.4 Report format
+
+Every performance report should include:
+
+1. Summary and decision: pass, investigate, or regression accepted.
+2. Blueprint and commit SHA.
+3. Hypothesis and expected trade-off.
+4. Environment and exact reproduction command.
+5. Workload profile and sample size.
+6. Results: p50/p95/p99, throughput, errors, bytes, CPU, memory, and DB queries
+   where applicable.
+7. Baseline vs candidate tables and charts.
+8. Statistical spread and known limitations.
+9. Profiling evidence for regressions.
+10. Follow-up issue, owner, and retest condition.
+
+Recommended generated artifacts:
+- `docs/reports/performance/summary.md`
+- `docs/reports/performance/results.json`
+- `docs/reports/performance/view-latency.md`
+- `docs/reports/performance/workflow-nodes.md`
+- `docs/reports/performance/package-footprint.md`
+- `docs/reports/performance/component-rendering.md`
+
+Store raw benchmark outputs as CI artifacts when large. Commit only stable,
+reviewable summaries and reproducible scripts; do not commit machine-specific
+temporary files as if they were portable results.
+
+### 13.5 Performance instrumentation blueprint
+
+Instrument at explicit boundaries:
+- Django middleware: request ID, route, method, response mode, status, total time.
+- View/action boundary: handler duration and selected response mode.
+- Workflow runner: workflow/version and per-node duration/outcome.
+- Component renderer: component/fragment identity, render duration, cache result.
+- Database: query count and aggregate time in benchmark/test mode; use Django
+  database instrumentation rather than logging SQL parameters.
+- HTMX: request/response size and request lifecycle timing in browser tests.
+- Package startup: import-time profiling in a clean subprocess.
+
+Use monotonic clocks for durations. Keep labels low-cardinality: do not use
+user IDs, raw URLs with arbitrary parameters, or request payloads as metric
+labels. Avoid storing sensitive form data or session contents.
+
+### 13.6 CI performance policy
+
+- Pull requests run a short smoke benchmark and compare only on a stable runner.
+- Nightly CI runs the representative concurrency and resource suite.
+- Release candidates run the full benchmark matrix.
+- A performance regression threshold should trigger investigation, not automatic
+  claims that a candidate is faster or slower from one noisy run.
+- Keep benchmark baselines versioned and update them only with an explanation,
+  environment metadata, and reviewer approval.
+
+## 14. Recommended decision
+
+Use **Option B — Balanced (7–9 weeks)** as the planning baseline. It provides
+enough overlap to shorten elapsed time without forcing workflow design,
+dependency surgery, and view migration into one high-risk rewrite.
+
+Keep Option A as the fallback if the Phase 0 audit finds tightly coupled
+optional imports or fragile rendering behavior. Use Option C only when the
+team has dedicated owners, reliable CI, and frozen interface contracts.
+
+Do not start the broad view migration or remove runtime dependencies before the
+inventory, baseline tests, and dependency graph are reviewed. The audit is the
+evidence that makes the schedule credible.
