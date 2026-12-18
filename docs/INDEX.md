@@ -38,7 +38,8 @@
 | DF-030 | [`docs/30-assets-page-layout-selection.md`](30-assets-page-layout-selection.md) | Per-page/layout asset stack selection | ✅ Exists |
 | DF-031 | [`docs/31-workspace-presets.md`](31-workspace-presets.md) | 12 workspace presets for all projects | ✅ Exists |
 | DF-032 | [`docs/32-custom-forms-and-tables.md`](32-custom-forms-and-tables.md) | Custom Django Forms, HTMX/Alpine attributes, native tables, django-tables2, plugins and workflows | ✅ Exists |
-| DF-033 | [`docs/33-view-architecture-and-viewsets-blueprint.md`](33-view-architecture-and-viewsets-blueprint.md) | Unified views, viewsets, actions, workflows, adapters and performance estimates | 🟡 Blueprint |\n| DF-034 | [`docs/34-adapter-integration-and-execution-plan.md`](34-adapter-integration-and-execution-plan.md) | Django request/response, API, HTTPX and Rust adapter contracts; Bolt removal and phased execution plan | 🟡 Blueprint |
+| DF-033 | [`docs/33-view-architecture-and-viewsets-blueprint.md`](33-view-architecture-and-viewsets-blueprint.md) | Unified views, viewsets, actions, workflows, adapters and performance estimates | 🟡 Blueprint |
+| DF-034 | [`docs/34-adapter-integration-and-execution-plan.md`](34-adapter-integration-and-execution-plan.md) | Master adapter architecture, execution backlog, diagrams, ERD and performance gates | 🟡 Blueprint |
 
 ## Blueprint governance
 
