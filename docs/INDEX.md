@@ -37,6 +37,7 @@
 | DF-029 | [`docs/29-tailwind-stack.md`](29-tailwind-stack.md) | Tailwind v3/v4 pipeline details | ✅ Exists |
 | DF-030 | [`docs/30-assets-page-layout-selection.md`](30-assets-page-layout-selection.md) | Per-page/layout asset stack selection | ✅ Exists |
 | DF-031 | [`docs/31-workspace-presets.md`](31-workspace-presets.md) | 12 workspace presets for all projects | ✅ Exists |
+| DF-032 | [`docs/32-custom-forms-and-tables.md`](32-custom-forms-and-tables.md) | Custom Django Forms, HTMX/Alpine attributes, native tables, django-tables2, plugins and workflows | ✅ Exists |
 
 ## Auxiliary files
 
