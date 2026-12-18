@@ -35,8 +35,7 @@ The repository was checked on the generic branch. Relevant observed facts:
 - Python requirement: >=3.11.
 - Package version observed: 2.0.2.
 - Build backend: setuptools.
-- Existing optional extras include bolt, tables, auth, webpack, and tasks.
-- The bolt extra already declares django-bolt, msgspec, and PyJWT.
+- The current package metadata contains a legacy `bolt` extra declaring django-bolt, msgspec, and PyJWT. DF-024 deprecates that extra; its removal must be coordinated with the compatibility window and any MCP/API modules that currently rely on it.
 - Canonical source is under src/django_fusion/.
 - Tests are self-contained under tests/.
 - Documentation uses stable DF-0NN identifiers.
@@ -1048,7 +1047,7 @@ Each phase should be a separate reviewable pull request. Do not combine the serv
 ### Phase 0 — Repository audit and design freeze
 
 Deliverables:
-- Inspect current legacy Bolt integration and plugin loading.
+- Inspect legacy Bolt integration, plugin loading, MCP dependencies, and all references to the bolt extra.
 - Confirm supported Python/Django matrix and configuration conventions.
 - Confirm extension distribution and wheel strategy.
 - Add DF-024 to docs/INDEX.md.
@@ -1099,11 +1098,12 @@ Exit criteria:
 - Shared contract tests pass against HTTPX and Rust.
 - Security tests cover SSRF-sensitive URL handling and header leakage.
 
-### Phase 4 — Inbound django-bolt fusion
+### Phase 4 — First-party Rust HTTP/ASGI server
 
 Deliverables:
 - Audit and update existing plugins/apis integration.
-- Document Bolt setup and supported behavior.
+- Document the native django-fusion server setup and supported ASGI behavior.
+- Add a migration note for existing Bolt users.
 - Add middleware, auth, Wagtail, fragment, SSE, streaming, and shutdown tests.
 - Keep standard ASGI deployment as fallback.
 
@@ -1134,7 +1134,8 @@ Deliverables:
 - Compatibility matrix and migration guide.
 
 Exit criteria:
-- Clean installs work with base, HTTPX, Rust, and Bolt extras independently.
+- Clean installs work with base, HTTPX fallback, and first-party Rust server/client options independently.
+- Legacy Bolt imports produce documented deprecation warnings during the compatibility window.
 - pytest, Ruff, Rust tests, wheel build, and package checks pass.
 - No PyPI publish or version bump without explicit release approval.
 
@@ -1164,7 +1165,7 @@ Run one prompt per phase from the django-fusion repository root. Require the age
 
 ### Prompt 5 — Streaming and benchmarks
 
-> Implement Phase 5 of DF-024. Add true streaming with backpressure and cancellation, then benchmark HTTPX, Rust through PyO3, and inbound Django/Bolt deployments under identical workloads. Record environment and methodology. Do not invent performance claims.
+> Implement Phase 5 of DF-024. Add true streaming with backpressure and cancellation, then benchmark HTTPX, Rust through PyO3, and the first-party Rust server against a standard Python ASGI server under identical workloads. Record environment and methodology. Do not invent performance claims.
 
 ### Prompt 6 — Release readiness
 
@@ -1173,7 +1174,8 @@ Run one prompt per phase from the django-fusion repository root. Require the age
 ## 20. Definition of done
 
 - [ ] Existing django-fusion public imports and documented behavior remain compatible.
-- [ ] Base install works without Rust, HTTPX, or django-bolt.
+- [ ] Base install and Python ASGI fallback work without the Rust extension.
+- [ ] The Rust server and client are implemented and maintained inside django-fusion; django-bolt is not a runtime dependency.
 - [ ] Rust extension is an isolated optional distribution.
 - [ ] Python facade has one stable API across supported backends.
 - [ ] Django adapters are explicit, bounded, and preserve Django's lifecycle.
@@ -1183,7 +1185,8 @@ Run one prompt per phase from the django-fusion repository root. Require the age
 - [ ] Streaming is true streaming, not buffered chunk slicing.
 - [ ] SSRF, TLS, redirects, secrets, and body-size controls are tested.
 - [ ] The first-party Rust server implements the required ASGI lifecycle and is tested against the supported matrix.
-- [ ] legacy legacy Bolt integration is deprecated, receives no new features, and is not a dependency of the new implementation.
+- [ ] The legacy Bolt extra and bridge have a documented deprecation path, including MCP/API dependency migration.
+- [ ] Legacy django-bolt integration is deprecated, receives no new features, and is not a dependency of the new implementation.
 - [ ] Benchmarks are reproducible and contain no fabricated claims.
 - [ ] Docs index, changelog, tests, and package metadata are updated.
 - [ ] No release or publish action occurs without approval.
