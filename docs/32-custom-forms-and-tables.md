@@ -605,3 +605,148 @@ Designer will generate code against unstable or misleading contracts.
 ## Cross-blueprint governance
 
 This guide is tracked as BP-003, BP-005, BP-006, BP-007, BP-010 and BP-012 in the [central Blueprint Registry](BLUEPRINTS.md). The unified view/action integration contract is described in [DF-033](33-view-architecture-and-viewsets-blueprint.md). Stabilize request/response and field/table contracts before expanding Designer generation.
+
+
+## 12. Expanded HTML I/O contract and implementation plan
+
+This section defines the complete HTML input/output path for forms, tables, actions and fragments. It is a target implementation plan; the current implementation map in Section 2 remains the source for what exists today.
+
+### 12.1 HTML input contract
+
+The browser sends an HTTP request. It does not send a trusted Python action, permission decision or model update.
+
+| Input source | Django reader | Rules |
+|---|---|---|
+| URL path and query | URL resolver and `request.GET` | Route parameters are resolved by Django; query keys are validated against declared filters |
+| Native form fields | `request.POST` | Bind only declared Django Form fields; reject or explicitly ignore unknown keys by policy |
+| File controls | `request.FILES` | Enforce size, count, content validation and storage policy |
+| JSON body | Bounded JSON parser for declared JSON endpoints | Require expected content type, valid encoding and body-size limit |
+| Headers | `request.headers` | Read only documented headers; never trust client-supplied identity/permission headers |
+| HTMX metadata | `request.htmx` / the project's existing HTMX adapter | Use only to select response presentation; never as authorization |
+| Alpine state | Submitted native fields or explicit action payload | Treat as untrusted input; server validation remains authoritative |
+| Action identity | Resolved Django route + registered ActionSpec | A hidden action ID or data attribute alone cannot dispatch or authorize |
+
+Input processing sequence:
+
+1. Resolve the URL and allowed HTTP method through Django.
+2. Apply middleware authentication, session and CSRF checks.
+3. Resolve the registered action/view contract.
+4. Check action-level and object-level permissions.
+5. Parse the declared content type with bounded body/file limits.
+6. Bind one form/serializer instance and validate.
+7. Pass only cleaned/validated data to the service or workflow.
+8. Apply transaction and idempotency policy for mutations.
+9. Render the declared response variant.
+
+### 12.2 HTML output contract
+
+| Output | Required behavior |
+|---|---|
+| Full document | Semantic HTML, page layout, title/meta, accessible landmarks and normal navigation |
+| Fragment | Stable `fragment_name`, predictable root element/ID and no duplicated page shell |
+| Form fragment | Same bound form instance, field errors, non-field errors, CSRF and management fields |
+| Table fragment | Stable row/action IDs, empty/loading/error states and bounded page results |
+| Validation response | Preserve entered values and expose accessible field-level error references |
+| Redirect | Use Post/Redirect/Get for normal browser navigation; explicit HTMX redirect semantics |
+| JSON | Declared content type and stable error envelope; never accidentally return HTML |
+| File/download | Safe content disposition, validated filename, streaming/close behavior |
+| SSE/stream | Explicit lifecycle, cancellation, heartbeat and disconnect behavior |
+
+Rendering requirements:
+- Escape text, attribute values and user-controlled URLs by default.
+- Use a single validated attribute renderer for native HTML, ARIA, data, HTMX and approved Alpine attributes.
+- Keep raw HTML opt-in, narrowly scoped and covered by security tests.
+- Set response status, content type, charset, cache policy and security headers deliberately.
+- Keep HTMX response headers and Unpoly metadata behind their adapters.
+- Do not return a full page where a fragment is declared, or a fragment where a full page is required.
+- Do not emit success events until the transaction has committed.
+- Close iterators and file handles on normal completion, exceptions and client disconnect.
+
+### 12.3 HTML attribute enhancement pipeline
+
+The attribute renderer should accept structured metadata rather than arbitrary concatenated strings.
+
+| Attribute namespace | Examples | Owner | Validation |
+|---|---|---|---|
+| Native HTML | `method`, `action`, `name`, `type`, `autocomplete`, `enctype` | Django widget/template | Valid HTML values and form semantics |
+| Accessibility | `aria-label`, `aria-describedby`, `aria-invalid`, `role` | Field/component renderer | Valid references and accessible state |
+| Stable hooks | `data-testid`, `data-fusion-action`, `data-view` | Framework/application metadata | Non-secret identifiers only |
+| HTMX | `hx-post`, `hx-get`, `hx-target`, `hx-swap`, `hx-sync`, `hx-include` | Registered server action | Route/method/target allowlists |
+| Alpine | `x-data`, `x-model`, `x-show`, `x-bind`, `x-on`, `x-transition` | Local UI component | Pinned directive set and trusted expressions |
+
+Requirements:
+- Preserve Django `Widget.attrs` compatibility for existing users.
+- Normalize names and values at render time and reject conflicting duplicate declarations.
+- Distinguish literal strings, JSON state, route references and trusted registered expressions.
+- Never interpolate user-controlled values into Alpine expressions or mark assembled attributes safe.
+- Do not place credentials, CSRF tokens, permissions, model dumps or sensitive form payloads in attributes.
+- Plugins may add a registered attribute policy/renderer but cannot disable escaping or widen trust implicitly.
+- Inventory unknown/dynamic attributes and require explicit allowlisting.
+
+### 12.4 Action sender and server reader
+
+The form/template is the action sender. Django's URL resolver and registered action contract are the reader.
+
+**Sender requirements**
+- Keep native `method` and `action` attributes even when HTMX is enabled.
+- Use a real submit button and named submit intent for action forms.
+- Add HTMX attributes only as progressive enhancement of the same Django route.
+- Include CSRF for unsafe methods; never place tokens in URLs or Alpine/data attributes.
+- Send only the fields declared by the form/action schema.
+- Use stable action IDs for diagnostics, not as a security boundary.
+- Disable/synchronize submit controls during requests, and use idempotency protection for high-impact writes.
+
+**Reader requirements**
+- Resolve the request through Django URL routing; never dispatch solely from a posted action ID.
+- Match resolved route, HTTP method and registered ActionSpec.
+- Authenticate and re-check object permissions for every mutation.
+- Parse `POST`/`FILES` for forms and bounded JSON only for declared JSON endpoints.
+- Validate through Django Forms/ModelForms or the declared serializer/schema.
+- Execute the same handler/service/workflow for normal HTML and HTMX requests.
+- Negotiate only the response renderer based on request context; do not change business behavior.
+- Preserve 400, 403, 404, 405, 409 and 415 semantics where applicable.
+
+### 12.5 Form and table I/O lifecycle
+
+~~~mermaid
+flowchart TD
+  A[Native HTML form or table action] --> B[Django URL resolver]
+  B --> C[Authentication and CSRF]
+  C --> D[Action and object permission]
+  D --> E[Bounded POST FILES or JSON parsing]
+  E --> F[Django Form / schema validation]
+  F --> G{Valid?}
+  G -- No --> H[Render bound form errors]
+  G -- Yes --> I[Service / transaction]
+  I --> J[Commit and post-commit events]
+  J --> K[Typed response contract]
+  K --> L[Full HTML / fragment / JSON / redirect / stream]
+~~~
+
+### 12.6 Required I/O test matrix
+
+- Native form submission works without HTMX/Alpine.
+- HTMX and normal browser submissions execute the same server action.
+- GET/HEAD remain safe; unsafe methods require CSRF.
+- Bound forms preserve values and field/non-field errors on validation failure.
+- Multipart upload validates size, count, content and storage rules.
+- JSON endpoints reject malformed JSON, wrong content types and oversized bodies.
+- Unknown fields, invalid ordering, unsafe redirects and unregistered actions are rejected.
+- HTML and attributes are escaped; only reviewed safe markup bypasses escaping.
+- Full page, fragment, OOB update and redirect behaviors are explicit.
+- Permission, missing-object, conflict and unsupported-method statuses remain correct.
+- Alpine state is reinitialized/cleaned up after fragment replacement without duplicate listeners.
+- Table pagination stays in the database and large outputs remain bounded.
+- Streaming/file responses close resources on completion, failure and disconnect.
+
+### 12.7 Delivery phases
+
+| Phase | Work | Acceptance |
+|---|---|---|
+| HIO-0 | Inventory current templates, widget attrs, HTMX/Alpine usage and response modes | Generated inventory plus gap report |
+| HIO-1 | Define structured attribute metadata and safe renderer | Escaping, conflict and allowlist tests |
+| HIO-2 | Standardize sender ActionSpec and Django reader/resolver contract | Same action works for normal and HTMX requests |
+| HIO-3 | Complete form binding, errors, formsets and upload handling | Full/fragment parity and bounded parsing |
+| HIO-4 | Complete table HTML, filters, pagination and row actions | DB pagination, stable IDs and permission tests |
+| HIO-5 | Complete output variants, redirects, OOB, JSON, files and streams | Response contract/conformance suite |
+| HIO-6 | Harden accessibility, security and lifecycle behavior | Security, keyboard, screen-reader and fragment lifecycle tests |
