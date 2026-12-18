@@ -157,3 +157,8 @@ is absent — this mirrors the operit sidecar pattern.
 
 Do not run both for the same resource — pick one serving road per endpoint and
 keep the `/apis/*` vs `/bolt/*` prefixes distinct.
+
+
+## Blueprint links
+
+The shared ViewSpec/ActionSpec contract and adapter strategy for API and UI viewsets are planned in [DF-033](33-view-architecture-and-viewsets-blueprint.md). API viewsets remain a distinct adapter from UI route viewsets. See the [Blueprint Registry](BLUEPRINTS.md) for sequencing and dependencies.
