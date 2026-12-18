@@ -182,3 +182,34 @@ DF-033 and DF-034 define hypotheses and measurement protocols. Record commit, en
 - Update status only after the relevant implementation and exit gate pass.
 - Store benchmark raw data and environment details with every reported result.
 - If scope changes, update dependencies and diagrams before implementation continues.
+
+
+## 9. Consolidated session execution gates
+
+The detailed end-to-end sequence is maintained in [DF-034 Section 26](34-adapter-integration-and-execution-plan.md#26-consolidated-session-execution-plan). Use the following gates as the project-level execution order; do not start dependent work early merely because its document exists.
+
+| Gate | Scope | Blueprint IDs | Required exit evidence |
+|---|---|---|---|
+| G0 | Repository instructions, source/API inventory, django-bolt/dependency audit, tests, packaging and performance baselines | BP-000, BP-011, BP-012 | Source map, compatibility matrix, dependency ownership map and reproducible baselines |
+| G1 | Shared ViewSpec/ActionSpec/AdapterSpec, request/response contracts and adapter lifecycle | BP-001, BP-004, BP-005, BP-014 | Contract tests; Django URL resolver remains authoritative; UI/API/Wagtail adapters remain distinct |
+| G2 | Django-native request/response boundaries, Django-only core and first-party API foundation | BP-004, BP-008, BP-011, BP-014 | Clean core install; API runs without Rust or django-bolt; security tests pass |
+| G3 | API parity and complete django-bolt removal | BP-008, BP-011, BP-013 | First-party API contract matrix passes; zero Bolt runtime/package/CI/lockfile references |
+| G4 | Forms, tables, HTML I/O, HTMX/Alpine and database pagination | BP-002, BP-003, BP-007 | Full-page/fragment parity, server-side permission checks and bounded queryset tests |
+| G5 | Plugin hook contracts, actions and deterministic workflows | BP-005, BP-006 | Hook compatibility tests, DAG validation, transaction/idempotency/failure tests |
+| G6 | Graph exports, conceptual ERD and Designer draft generation | BP-009, BP-010 | Validated read-only graph exports; reviewable generated drafts |
+| G7 | Requests-inspired client facade, HTTPX backend and optional Rust reqwest client | BP-013, BP-014 | Shared backend contract suite, HTTPX fallback, lifecycle and streaming tests |
+| G8 | Optional Hyper/Tokio Rust ASGI server | BP-013, BP-014 | ASGI/protocol conformance, cancellation, backpressure, upload and shutdown tests |
+| G9 | Matched benchmarks, package validation, docs and release readiness | BP-000, BP-012, BP-013 | Raw reproducible benchmark data, clean wheel/sdist installs, migration and support docs |
+
+### Execution rules
+
+1. Complete G0 before modifying public contracts or removing dependencies.
+2. Complete G1 before implementing multiple adapters or plugin hook families.
+3. Prove first-party API parity before G3 removes django-bolt.
+4. Keep the API framework independently usable without either Rust component.
+5. G7 and G8 are independent transport workstreams; neither may block the Django-native core.
+6. Do not start G8 protocol feature expansion or WebSockets before HTTP ASGI conformance.
+7. Run G9 comparisons on matched workloads. Rust adoption requires measured benefit, not language preference.
+8. Update blueprint lifecycle states only after the corresponding exit evidence is attached to a merged implementation.
+
+The gate labels are planning controls, not claims that any gate has passed. DF-024, DF-025, DF-032 and DF-033 remain the detailed specialist documents; DF-034 is the integrated sequence and acceptance checklist.
