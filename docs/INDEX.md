@@ -6,6 +6,8 @@
 
 ## Documentation map
 
+| DF-025 | [`docs/25-htmx-alpine-workflows-erd.md`](25-htmx-alpine-workflows-erd.md) | HTMX + Alpine, view actions/workflows, Django-only extras, component ERD | ✅ Exists |
+
 | ID | File | Topic | Status |
 |----|------|-------|--------|
 | DF-000 | [`docs/INDEX.md`](INDEX.md) | This index | ✅ Exists |
