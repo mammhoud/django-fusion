@@ -1,3 +1,11 @@
+# Django-Fusion Forms & Tables — Auxiliary Notes
+
+> **Canonical guide:** use [DF-032: Custom Forms, Tables, HTMX & Alpine.js](32-custom-forms-and-tables.md)
+> for current behavior, supported extension points, security guidance, and
+> implementation priorities. This file contains older examples and migration
+> notes; verify every snippet against DF-032 and the current source before
+> copying it into a project.
+
 # Django-Fusion Forms & Tables — Usage Guide
 
 ## Overview
