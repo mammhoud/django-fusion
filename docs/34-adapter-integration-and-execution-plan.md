@@ -956,3 +956,40 @@ flowchart TD
 DF-034 is the master integration sequence. DF-024 remains the detailed HTTP client/server and django-bolt removal workstream; DF-033 remains the view/action architecture design; DF-025 remains the HTMX/Alpine/workflow and component graph design; DF-032 remains the detailed forms/tables implementation guide. Update those specialist documents when a contract changes, but keep the cross-workstream order and acceptance gates here and in `BLUEPRINTS.md`.
 
 Blueprint statuses must reflect code and CI evidence, not planning completion. The current state remains a documentation blueprint until implementation tasks are actually merged and verified.
+
+
+### 26.7 Alpine attributes, action transport and HTML I/O contracts
+
+The browser interaction and HTML I/O requirements are specified in detail by [DF-025 Sections 9–11](25-htmx-alpine-workflows-erd.md#9-alpine-attribute-system-and-safe-enhancement-contract) and [DF-032 Section 12](32-custom-forms-and-tables.md#12-expanded-html-io-contract-and-implementation-plan). They are mandatory parts of G4 and G5, not optional polish.
+
+**Alpine attribute enhancement**
+- Define a structured attribute model for native HTML, ARIA, data hooks, HTMX and Alpine namespaces.
+- Cover component state, visibility, binding, input models, events, effects, refs/focus, lifecycle cleanup, transitions and HTMX event bridges.
+- Pin supported directives/modifiers to the consuming application's Alpine version.
+- Escape ordinary values and restrict executable Alpine expressions to trusted application-authored or registered expressions.
+- Keep Alpine local state separate from persisted Django state and HTMX request lifecycle.
+- Preserve widget attribute compatibility while rejecting conflicting/unknown unsafe attributes.
+
+**Action sender and reader**
+- Sender: native HTML form semantics, stable action metadata, named submit controls, declared fields, HTMX progressive enhancement and CSRF.
+- Reader: Django URL resolver, registered ActionSpec lookup, method check, authentication, object permission, bounded input parsing, Django Form/schema validation, handler/workflow execution and typed response.
+- A posted action ID, `data-fusion-action`, `hx-*` attribute or Alpine state is never authorization and never selects an arbitrary Python callable.
+- Normal browser and HTMX submissions execute the same business handler; only response rendering changes.
+- Define idempotency, transaction commit, audit metadata and success/failure browser events.
+
+**HTML input/output**
+- Input: bounded URL-encoded, multipart and declared JSON parsing; request/file/field limits; one bound form instance; formset support; explicit field allowlists; CSRF and permission checks.
+- Output: full documents, named fragments, form/table fragments, validation errors, redirects, JSON, files, SSE and streaming.
+- Preserve semantic/accessibility HTML, stable fragment IDs, escaped attributes, explicit content types/status/cache/security headers, HTMX/Unpoly response metadata and stream cleanup.
+- Test full-page/fragment parity, malformed/oversized input, uploads, output escaping, redirects, OOB swaps, event timing, resource cleanup and fragment lifecycle.
+
+**Execution breakdown inside G4**
+1. HIO-0: inventory templates, widget attributes, request methods and response modes.
+2. HIO-1: structured attribute metadata and safe renderer.
+3. HIO-2: ActionSpec sender/reader contract and Django resolver.
+4. HIO-3: forms, formsets, validation errors and uploads.
+5. HIO-4: tables, filters, database pagination and row actions.
+6. HIO-5: response variants, redirects, OOB updates, JSON, files and streams.
+7. HIO-6: accessibility, security and Alpine/HTMX lifecycle hardening.
+
+G4 cannot pass until DF-025 and DF-032 acceptance tests pass for the shipped scope. G5 then adds workflow execution behind the same action contract; it must not invent a second browser-to-server action protocol.
