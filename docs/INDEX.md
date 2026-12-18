@@ -38,6 +38,11 @@
 | DF-030 | [`docs/30-assets-page-layout-selection.md`](30-assets-page-layout-selection.md) | Per-page/layout asset stack selection | ✅ Exists |
 | DF-031 | [`docs/31-workspace-presets.md`](31-workspace-presets.md) | 12 workspace presets for all projects | ✅ Exists |
 | DF-032 | [`docs/32-custom-forms-and-tables.md`](32-custom-forms-and-tables.md) | Custom Django Forms, HTMX/Alpine attributes, native tables, django-tables2, plugins and workflows | ✅ Exists |
+| DF-033 | [`docs/33-view-architecture-and-viewsets-blueprint.md`](33-view-architecture-and-viewsets-blueprint.md) | Unified views, viewsets, actions, workflows, adapters and performance estimates | 🟡 Blueprint |
+
+## Blueprint governance
+
+- [Central Blueprint Registry and Delivery Roadmap](BLUEPRINTS.md) — priorities, dependencies, waves, status and cross-plan links.
 
 ## Auxiliary files
 
