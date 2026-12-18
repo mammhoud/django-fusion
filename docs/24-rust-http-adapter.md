@@ -1313,3 +1313,127 @@ Run one prompt per phase from the django-fusion repository root. Require the age
 ---
 
 **Implementation policy:** DF-024 remains a proposal until its phases are implemented, reviewed, and tested. This document is not evidence that the code, benchmarks, or compatibility matrix already exist.
+
+
+## 18. Consolidated implementation backlog from the adapter and API follow-up session
+
+This section turns the accepted follow-up decisions into an actionable sequence. It is a plan only; do not interpret the task list as shipped code.
+
+### 18.1 Accepted decisions
+
+- Keep the Django-native API framework, inbound HTTP server, and outbound HTTP client as separate capabilities.
+- Provide a Requests-inspired Python client facade. HTTPX is the portable Python backend and comparison baseline; reqwest/Tokio through PyO3 is the optional native backend.
+- Build both inbound and outbound Rust capabilities inside the django-fusion project boundary, with the native extension distributable separately as `django-fusion-rust`.
+- Deprecate the django-bolt integration immediately in project guidance, then remove every django-bolt dependency and integration from django-fusion. Do not retain a compatibility shim or Bolt runtime path in the package.
+- Preserve Django as the owner of URL resolution, middleware, auth, sessions, CSRF, ORM, transactions, Wagtail and business logic.
+
+### 18.2 Ordered work packages
+
+| Order | Work package | Priority | Depends on | Deliverables / exit gate |
+|---:|---|---|---|---|
+| 0 | Repository and dependency audit | P0 | — | Inventory Bolt imports, extras, lock entries, docs, tests, CI, public exports, middleware assumptions and existing HTTP clients; capture baseline tests and benchmarks |
+| 1 | Requests-inspired Python client contract | P0 | 0 | Stable `Client`, request methods, request/response types, timeout, headers, params, JSON/data/content, cookies policy, context manager, sync/async boundary, exceptions and streaming contract; contract tests |
+| 2 | HTTPX backend | P0 | 1 | Portable backend, pooled lifecycle, bounded response handling, explicit redirects/proxies/TLS settings, deterministic close/aclose, no hidden global client leaks |
+| 3 | Django request/response adapters | P0 | 1–2 | Explicit inbound snapshot and outbound response conversion helpers; upload/body limits, header allowlist, cancellation/disconnect semantics, streaming behavior, no implicit request proxy |
+| 4 | Rust outbound client | P1 | 1–3 | reqwest + Tokio + PyO3 implementation matching the supported Python contract; backend selection and Python fallback; parity suite |
+| 5 | API framework parity | P0 | 0–3 | First-party API router/decorators, typed input validation, Django auth/permission adapters, serializers, structured errors, OpenAPI and optional CRUD/ViewSet helpers; no Bolt imports |
+| 6 | Security and compatibility gate | P0 | 2–5 | Django version matrix, auth/CSRF/object permission tests, SSRF and redirect policy, TLS verification, timeout/size limits, secret-safe errors, cancellation, sync/async safety |
+| 7 | Rust inbound ASGI server | P2 | 3, 5, 6 | Hyper/Tokio listener and ASGI bridge, HTTP/1.1 + HTTP/2 conformance where supported, graceful shutdown, worker lifecycle, bounded concurrency and Python ASGI fallback |
+| 8 | Complete django-bolt removal | P0 | 0, 5, 6 | Remove Bolt extra, imports, adapters, hooks, settings, exports, tests, docs, CI references and lockfile dependency; retain only a consumer-facing migration note if needed; clean install proves no Bolt package required |
+| 9 | Streaming and protocol hardening | P1 | 4, 7, 8 | Backpressure, chunk limits, disconnect propagation, SSE tests; WebSockets only as a separately gated ASGI conformance milestone |
+| 10 | Benchmarks and operational validation | P1 | 2, 4, 7, 9 | Reproducible HTTPX vs Rust client and Python ASGI vs Rust server reports; p50/p95/p99, throughput, errors, CPU/RSS, connection reuse and payload sizes |
+| 11 | Release, migration and documentation | P0 | 8–10 | Separate optional wheel/build instructions, platform support matrix, upgrade notes, examples, troubleshooting and release gates |
+
+### 18.3 Adapter contracts and ownership
+
+| Adapter | Direction | Input | Output | Must not own |
+|---|---|---|---|---|
+| `DjangoRequestAdapter` | Inbound boundary | Django `HttpRequest` / ASGI scope | Explicit normalized request context | URL routing, auth policy, ORM, business logic |
+| API route adapter | Inbound application | Normalized request + registered endpoint | Typed validated input and declared response | Rust runtime lifecycle or arbitrary imports |
+| `DjangoResponseAdapter` | Outbound to server | Response contract | Django `HttpResponse` / streaming response | Client connection pools |
+| Python HTTP client facade | Outbound boundary | URL, method, request options | Stable Python response and exceptions | Django request lifecycle |
+| HTTPX backend | Outbound implementation | Client contract | Portable HTTP transport | Public API semantics |
+| Rust reqwest backend | Outbound implementation | Same client contract | Native HTTP transport | Django auth/ORM or Python object policy |
+| Rust ASGI server | Inbound transport | Socket HTTP events | ASGI scope/events to Django | Django application semantics |
+
+The request and response adapters are conversion boundaries, not universal views. Do not collapse these into a single adapter class. All adapters must be registered through the existing plugin/adapter contract only after BP-005 signatures and lifecycle semantics are defined.
+
+### 18.4 Supported client API target
+
+The Python facade should be intentionally smaller than the full Requests API. The first supported surface should include:
+
+- `Client` with explicit `close()`, `aclose()`, and context-manager lifecycle.
+- `request(method, url, ...)` plus common verbs: `get`, `post`, `put`, `patch`, `delete`, `head`, `options`.
+- Query params, headers, JSON, form data, raw bytes, timeout, TLS verification, redirects and bounded response sizes.
+- Response status, headers, URL, bytes, text and JSON decoding.
+- Async streaming first; sync streaming only when its lifecycle and backend parity are proven.
+- Typed exceptions that do not leak credentials or full sensitive URLs.
+
+Do not promise full Requests compatibility, implicit retries, browser cookie behavior, custom transport hooks or arbitrary adapter injection in v1. Retries must be opt-in and restricted to safe/idempotent methods unless the caller supplies an idempotency contract.
+
+### 18.5 django-bolt removal checklist
+
+- [ ] Search source, tests, docs, examples, workflows and packaging for `django_bolt`, `django-bolt`, Bolt-specific settings and imports.
+- [ ] Identify which dependencies are used only by Bolt and remove them only after independent-use verification.
+- [ ] Remove the `bolt` optional extra and update root dependency metadata and lockfiles.
+- [ ] Remove Bolt bridge modules, exports, plugin registrations, settings and runtime startup hooks.
+- [ ] Replace required API behavior with the first-party API framework; do not mechanically copy Bolt internals.
+- [ ] Replace Bolt-specific tests with API contract and Django integration tests.
+- [ ] Remove Bolt-specific CI jobs and install steps; add clean base-install and optional Rust-wheel jobs.
+- [ ] Update README, docs index, API reference, support matrix, upgrade guide and examples.
+- [ ] Verify source distribution and wheel metadata contain no django-bolt requirement.
+- [ ] Run full test suite, type/lint checks, package build, clean-environment install, import tests and dependency audit.
+- [ ] Verify no `django_bolt` import or runtime reference remains anywhere in the repository.
+
+### 18.6 Before/after architecture
+
+**Before:** django-fusion has a Bolt-specific optional integration and a planned native HTTP stack. API behavior risks being coupled to an external server/framework integration, while request conversion, transport and Django application semantics are not yet expressed as separate stable contracts.
+
+**After:** django-fusion owns its Django-native API contracts; DjangoRequestAdapter and DjangoResponseAdapter define explicit conversion boundaries; the outbound Client has HTTPX and optional reqwest backends; the optional Rust ASGI server handles inbound transport; Django continues to own application behavior. django-bolt is absent from package code, extras, lockfiles and CI.
+
+~~~mermaid
+flowchart LR
+  Socket[HTTP socket] --> RustServer[Optional Rust ASGI server]
+  PyServer[Python ASGI server] --> ASGI[ASGI boundary]
+  RustServer --> ASGI
+  ASGI --> Django[Django middleware / auth / sessions]
+  Django --> ReqAdapter[DjangoRequestAdapter]
+  ReqAdapter --> APIRouter[First-party API router / views]
+  APIRouter --> RespAdapter[DjangoResponseAdapter]
+  RespAdapter --> Django
+  APIRouter --> Client[Python HTTP Client facade]
+  Client --> HTTPX[HTTPX backend]
+  Client --> PyO3[Optional PyO3 backend]
+  PyO3 --> Reqwest[reqwest + Tokio]
+~~~
+
+### 18.7 Performance decision framework
+
+Do not assume Rust is automatically faster for the whole application. Compare equivalent workloads and report each layer separately:
+
+- Client: HTTPX vs reqwest backend, cold and pooled connections, sync/async, small and large payloads, streaming, concurrency and TLS.
+- Server: Python ASGI server vs Rust server, identical Django app, middleware, workers, DB and concurrency.
+- Adapter cost: request/response conversion overhead without network or database noise.
+- Application: full Django endpoint results, DB query count/time and CPU/RSS.
+
+A Rust backend is accepted only when it provides a reproducible benefit on target workloads without unacceptable packaging, startup, memory, cancellation or compatibility costs. The Python/HTTPX path remains the fallback and correctness reference.
+
+### 18.8 Small implementation prompts
+
+Use these as scoped prompts for separate implementation PRs. Each prompt must begin by reading `AGENTS.md`, the relevant blueprint, and the current source/tests; inspect before editing; implement only its work package; run focused and full relevant tests; update documentation; report changed files and measured results.
+
+1. **Audit prompt:** “Audit django-fusion for all django-bolt references and HTTP client/server integrations. Produce a file-by-file inventory, dependency graph and test/packaging baseline. Do not modify code.”
+2. **Client contract prompt:** “Implement the minimal Requests-inspired `django_fusion.core.http.Client` contract with explicit lifecycle, typed responses/errors and contract tests. Do not add Rust yet.”
+3. **HTTPX prompt:** “Implement the HTTPX backend behind the stable client contract, including pooling, timeouts, bounded bodies, streaming lifecycle and deterministic cleanup.”
+4. **Django adapter prompt:** “Implement explicit Django request/response adapters with bounded conversion, cancellation and streaming tests. Do not implement a universal view or duplicate Django auth.”
+5. **Rust client prompt:** “Implement the optional reqwest/Tokio/PyO3 backend against the existing client contract. Preserve HTTPX fallback and prove parity with shared tests.”
+6. **API framework prompt:** “Replace Bolt-dependent API integration with a first-party Django-native router, validation, auth/permission adapters, serialization and OpenAPI. Keep Django as policy and ORM owner.”
+7. **Bolt removal prompt:** “Remove django-bolt completely from source, extras, lockfiles, exports, hooks, tests, docs and CI. Verify clean installation and absence of all Bolt references.”
+8. **Rust server prompt:** “Build the optional Hyper/Tokio ASGI server and conformance suite. Preserve standard Python ASGI deployment and do not move Django application semantics into Rust.”
+9. **Benchmark prompt:** “Run reproducible HTTPX/Rust-client and Python-ASGI/Rust-server comparisons with matched environments and workloads. Publish raw data and p50/p95/p99, throughput, errors, CPU and RSS.”
+
+## 19. Cross-links
+
+- [BP-000 Blueprint Registry](BLUEPRINTS.md)
+- [DF-033 View Architecture and Viewsets](33-view-architecture-and-viewsets-blueprint.md)
+- [DF-034 Adapter Integration and Execution Plan](34-adapter-integration-and-execution-plan.md)
