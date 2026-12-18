@@ -213,3 +213,20 @@ The detailed end-to-end sequence is maintained in [DF-034 Section 26](34-adapter
 8. Update blueprint lifecycle states only after the corresponding exit evidence is attached to a merged implementation.
 
 The gate labels are planning controls, not claims that any gate has passed. DF-024, DF-025, DF-032 and DF-033 remain the detailed specialist documents; DF-034 is the integrated sequence and acceptance checklist.
+
+
+### 9.1 G4/G5 browser and HTML I/O acceptance detail
+
+G4 includes the complete contracts in [DF-025 Sections 9–11](25-htmx-alpine-workflows-erd.md#9-alpine-attribute-system-and-safe-enhancement-contract) and [DF-032 Section 12](32-custom-forms-and-tables.md#12-expanded-html-io-contract-and-implementation-plan):
+
+- Structured and allowlisted native HTML, ARIA, data, HTMX and Alpine attributes.
+- Alpine state, binding, event, lifecycle and HTMX bridge directives with trusted-expression rules.
+- HTML action sender metadata and native form semantics.
+- Django server action reader using URL resolution, ActionSpec, auth, object permissions, CSRF, bounded parsing and form/schema validation.
+- Full-page, fragment, form/table, JSON, redirect, file, SSE and streaming output contracts.
+- HTML escaping, accessibility, upload/body limits, stable fragment IDs and lifecycle cleanup.
+- Regression tests proving normal HTML and HTMX invoke the same business handler.
+
+G5 adds registered workflow execution behind that action contract. It must not create a second client-side action protocol. A browser-provided action ID, Alpine value or HTMX attribute is never a permission grant or trusted handler selector.
+
+G4/G5 remain unverified until implementation and tests pass; these documentation additions do not change blueprint lifecycle status.
