@@ -1437,3 +1437,16 @@ Use these as scoped prompts for separate implementation PRs. Each prompt must be
 - [BP-000 Blueprint Registry](BLUEPRINTS.md)
 - [DF-033 View Architecture and Viewsets](33-view-architecture-and-viewsets-blueprint.md)
 - [DF-034 Adapter Integration and Execution Plan](34-adapter-integration-and-execution-plan.md)
+
+
+### 18.9 Master execution sequence
+
+This document owns the detailed HTTP-specific contracts and tasks. Execute its work packages within the cross-workstream gates in [DF-034 Section 26](34-adapter-integration-and-execution-plan.md#26-consolidated-session-execution-plan) and [the blueprint registry](BLUEPRINTS.md#9-consolidated-session-execution-gates). In particular:
+
+- Complete the repository/dependency audit and shared adapter/request-response contracts before implementing transport backends.
+- Complete the first-party Django-native API and prove parity before removing django-bolt.
+- Keep the outbound HTTPX/Rust client and inbound Rust ASGI server as independent deliverables.
+- Preserve the Django-only install and standard Python ASGI deployment.
+- Run matched client and server benchmarks separately; do not infer application-wide speedups from transport-only measurements.
+
+The HTTP workstream is not complete until its own tests, package matrix, migration documentation and release gates pass. A completed document or a merged planning change is not implementation evidence.
