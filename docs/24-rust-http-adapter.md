@@ -1,0 +1,1184 @@
+# Rust HTTP Adapter and Django Fusion Integration
+
+> Repository: [mammhoud/django-fusion](https://github.com/mammhoud/django-fusion)  
+> Target branch: generic  
+> Document ID: DF-024  
+> Status: Implementation blueprint  
+> Last updated: 2026-12-18
+
+## 1. Executive summary
+
+This document defines two complementary capabilities for django-fusion:
+
+1. **Inbound Django integration:** run Django through a Rust-powered HTTP server while preserving Django's application lifecycle and supported integrations.
+2. **Outbound HTTP client:** expose a Requests-inspired Python API backed by Rust reqwest, Tokio, and PyO3.
+
+They must remain separate adapters. An incoming Django HttpRequest is not the same thing as an outgoing HTTP client request.
+
+### Recommended decision
+
+- Reuse the existing optional django-bolt integration for inbound Rust-powered serving. Do not create a competing server or duplicate Bolt's routing responsibilities.
+- Build the outbound client as a separate optional PyO3 extension using reqwest and Tokio.
+- Keep Django's HttpRequest, HttpResponse, middleware, authentication, sessions, uploads, ORM, and Wagtail lifecycle in Python.
+- Keep the base django-fusion installation working without Rust or any optional extra.
+- Measure performance against HTTPX and the existing deployment before making performance claims.
+
+This is an implementation blueprint. It does not claim that the extension, benchmarks, or compatibility matrix have already been implemented.
+
+## 2. Repository audit and constraints
+
+The repository was checked on the generic branch. Relevant observed facts:
+
+- Python requirement: >=3.11.
+- Package version observed: 2.0.2.
+- Build backend: setuptools.
+- Existing optional extras include bolt, tables, auth, webpack, and tasks.
+- The bolt extra already declares django-bolt, msgspec, and PyJWT.
+- Canonical source is under src/django_fusion/.
+- Tests are self-contained under tests/.
+- Documentation uses stable DF-0NN identifiers.
+- AGENTS.md requires django-fusion to remain a standalone reusable package with no product vocabulary or monorepo paths.
+
+### Hard boundaries
+
+1. No concrete product models, site branding, deployment secrets, or workspace paths in the package.
+2. Optional integrations must not break a base installation.
+3. Do not silently replace the root setuptools build backend.
+4. Do not claim all Django middleware and third-party packages work under a new server until tested.
+5. Do not move ORM work into Rust without measured evidence.
+6. Do not create a Tokio runtime or connection pool per request.
+7. Never block the ASGI event loop with synchronous native calls.
+
+## 3. Scope
+
+### Included
+
+- Rust outbound HTTP client using reqwest.
+- PyO3 bindings and a Python facade.
+- Async API, connection pooling, timeouts, size limits, retries for safe operations, streaming, and structured errors.
+- Django request/response conversion helpers.
+- Optional integration with the existing django-bolt plugin.
+- Tests, benchmarks, packaging, documentation, and migration guidance.
+
+### Excluded from the first release
+
+- Replacing Django ORM, middleware, auth, sessions, or Wagtail.
+- Reimplementing the complete requests package and all its extension points.
+- Automatic retries for arbitrary POST requests.
+- An implicit proxy that forwards every Django request to another service.
+- Any unverified requests-per-second claim.
+
+## 4. Architecture
+
+~~~text
+                         INBOUND
+Client ──HTTP──> django-bolt / supported ASGI server
+                         |
+                         v
+                 Django application
+                 ├── middleware
+                 ├── auth / sessions
+                 ├── Wagtail
+                 ├── django-fusion routes
+                 └── views / services
+
+                         OUTBOUND
+Django view / service
+        |
+        v
+django_fusion.core.http.Client
+        |
+        v
+Python facade and validation
+        |
+        v
+optional PyO3 extension: django_fusion_rust
+        |
+        v
+reqwest + Tokio + Hyper
+        |
+        v
+External HTTP services
+~~~
+
+The inbound and outbound paths are independent. A deployment can use django-bolt without the Rust outbound client, or use the outbound client under the current ASGI server without changing its server.
+
+### Why separate adapters?
+
+An incoming Django request has application-server lifecycle, middleware, upload, session, and authentication semantics. An outgoing request has connection pooling, TLS, retries, and response-stream semantics. Combining them creates unnecessary conversions and unclear ownership.
+
+Public concepts:
+
+- DjangoRequestAdapter: extracts an explicit, bounded snapshot from an inbound request.
+- Client: sends outbound HTTP requests.
+- DjangoResponseAdapter: converts normalized response data into a Django response.
+
+## 5. Technology choices
+
+| Layer | Technology | Responsibility |
+|---|---|---|
+| Inbound server | Existing django-bolt integration | Rust-powered inbound HTTP |
+| Outbound HTTP | reqwest | HTTP client and connection pool |
+| Async runtime | Tokio | Async execution |
+| Python bindings | PyO3 | Native extension boundary |
+| Extension packaging | Maturin | Separate Rust distribution |
+| Serialization | serde | Rust-side typed data |
+| Python fallback | HTTPX | Baseline and portable fallback |
+| Tests | pytest + cargo test | Cross-boundary validation |
+
+## 6. Proposed repository layout
+
+Keep the current django-fusion package on setuptools. Build the native extension as a separate distribution named django-fusion-rust, imported as django_fusion_rust.
+
+~~~text
+django-fusion/
+├── docs/
+│   └── 24-rust-http-adapter.md
+├── src/django_fusion/
+│   ├── core/
+│   │   └── http/
+│   │       ├── __init__.py
+│   │       ├── client.py
+│   │       ├── config.py
+│   │       ├── exceptions.py
+│   │       ├── django.py
+│   │       └── backends/
+│   │           ├── __init__.py
+│   │           ├── python.py
+│   │           └── rust.py
+│   └── plugins/
+│       └── apis/                 # existing Bolt integration
+├── rust-http/
+│   ├── Cargo.toml
+│   ├── pyproject.toml
+│   └── src/
+│       ├── lib.rs
+│       ├── client.rs
+│       └── response.rs
+└── tests/
+    ├── core/http/
+    │   ├── test_client.py
+    │   ├── test_django_adapter.py
+    │   ├── test_fallback.py
+    │   └── test_streaming.py
+    └── benchmarks/
+        └── http_client.py
+~~~
+
+## 7. Rust extension
+
+### 7.1 Cargo manifest
+
+File: rust-http/Cargo.toml
+
+~~~toml
+[package]
+name = "django-fusion-rust"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.78"
+description = "Optional Rust HTTP client for django-fusion"
+license = "MIT"
+
+[lib]
+name = "django_fusion_rust"
+crate-type = ["cdylib"]
+
+[dependencies]
+pyo3 = { version = "0.23", features = ["extension-module"] }
+pyo3-async-runtimes = { version = "0.23", features = ["tokio-runtime"] }
+reqwest = { version = "0.12", default-features = false, features = [
+  "rustls-tls", "http2", "charset", "json", "stream"
+] }
+tokio = { version = "1", features = ["rt-multi-thread", "sync", "time"] }
+~~~
+
+Pin compatible versions in the lockfile. Upgrade PyO3 and pyo3-async-runtimes together and verify compatibility.
+
+### 7.2 Maturin project
+
+File: rust-http/pyproject.toml
+
+~~~toml
+[build-system]
+requires = ["maturin>=1.7,<2"]
+build-backend = "maturin"
+
+[project]
+name = "django-fusion-rust"
+version = "0.1.0"
+requires-python = ">=3.11"
+description = "Optional Rust HTTP engine for django-fusion"
+license = { text = "MIT" }
+
+[tool.maturin]
+features = ["pyo3/extension-module"]
+module-name = "django_fusion_rust"
+~~~
+
+This is a separate build project. Do not replace the root project's setuptools backend.
+
+### 7.3 Response object
+
+File: rust-http/src/response.rs
+
+~~~rust
+use pyo3::prelude::*;
+use std::collections::BTreeMap;
+
+/// An HTTP response returned by the native client.
+///
+/// The body remains bytes. Python decides whether to decode it as text or JSON.
+#[pyclass]
+pub struct NativeResponse {
+    #[pyo3(get)]
+    pub status_code: u16,
+    #[pyo3(get)]
+    pub headers: BTreeMap<String, String>,
+    body: Vec<u8>,
+}
+
+#[pymethods]
+impl NativeResponse {
+    /// Return the response body as Python bytes.
+    fn content<'py>(&self, py: Python<'py>) -> Bound<'py, PyBytes> {
+        PyBytes::new_bound(py, &self.body)
+    }
+
+    /// Decode the response body as UTF-8.
+    fn text(&self) -> PyResult<String> {
+        String::from_utf8(self.body.clone())
+            .map_err(|error| pyo3::exceptions::PyValueError::new_err(error.to_string()))
+    }
+
+    /// Return the response body length.
+    fn body_length(&self) -> usize {
+        self.body.len()
+    }
+}
+
+impl NativeResponse {
+    pub(crate) fn new(
+        status_code: u16,
+        headers: BTreeMap<String, String>,
+        body: Vec<u8>,
+    ) -> Self {
+        Self { status_code, headers, body }
+    }
+}
+~~~
+
+### 7.4 Async HTTP client
+
+File: rust-http/src/client.rs
+
+~~~rust
+use crate::response::NativeResponse;
+use pyo3::exceptions::{PyRuntimeError, PyValueError};
+use pyo3::prelude::*;
+use pyo3_async_runtimes::tokio::future_into_py;
+use reqwest::{Client as ReqwestClient, Method};
+use std::collections::BTreeMap;
+use std::time::Duration;
+
+/// Reusable async HTTP client with one persistent reqwest connection pool.
+#[pyclass]
+pub struct HttpClient {
+    client: ReqwestClient,
+}
+
+#[pymethods]
+impl HttpClient {
+    /// Build a pooled client.
+    ///
+    /// Args:
+    ///     timeout_ms: Total request timeout.
+    ///     connect_timeout_ms: Connection establishment timeout.
+    ///     pool_idle_timeout_ms: Idle connection lifetime.
+    #[new]
+    #[pyo3(signature = (
+        timeout_ms=15000,
+        connect_timeout_ms=3000,
+        pool_idle_timeout_ms=90000
+    ))]
+    fn new(
+        timeout_ms: u64,
+        connect_timeout_ms: u64,
+        pool_idle_timeout_ms: u64,
+    ) -> PyResult<Self> {
+        if timeout_ms == 0 || connect_timeout_ms == 0 {
+            return Err(PyValueError::new_err("timeouts must be greater than zero"));
+        }
+
+        let client = ReqwestClient::builder()
+            .timeout(Duration::from_millis(timeout_ms))
+            .connect_timeout(Duration::from_millis(connect_timeout_ms))
+            .pool_idle_timeout(Duration::from_millis(pool_idle_timeout_ms))
+            .pool_max_idle_per_host(16)
+            .http2_adaptive_window(true)
+            .build()
+            .map_err(|error| PyRuntimeError::new_err(error.to_string()))?;
+
+        Ok(Self { client })
+    }
+
+    /// Execute a request and return an awaitable Python object.
+    ///
+    /// This first version buffers the response body. True streaming is a later
+    /// phase and must not be simulated by slicing a fully buffered body.
+    #[pyo3(signature = (method, url, headers=None, body=None))]
+    fn request<'py>(
+        &self,
+        py: Python<'py>,
+        method: String,
+        url: String,
+        headers: Option<BTreeMap<String, String>>,
+        body: Option<Vec<u8>>,
+    ) -> PyResult<Bound<'py, PyAny>> {
+        let method = Method::from_bytes(method.as_bytes())
+            .map_err(|error| PyValueError::new_err(error.to_string()))?;
+        let client = self.client.clone();
+
+        future_into_py(py, async move {
+            let mut request = client.request(method, &url);
+
+            if let Some(headers) = headers {
+                for (name, value) in headers {
+                    request = request.header(name, value);
+                }
+            }
+
+            if let Some(body) = body {
+                request = request.body(body);
+            }
+
+            let response = request.send().await
+                .map_err(|error| PyRuntimeError::new_err(error.to_string()))?;
+
+            let status = response.status().as_u16();
+            let headers = response.headers()
+                .iter()
+                .filter_map(|(name, value)| {
+                    value.to_str().ok().map(|value| {
+                        (name.as_str().to_owned(), value.to_owned())
+                    })
+                })
+                .collect::<BTreeMap<_, _>>();
+
+            let body = response.bytes().await
+                .map_err(|error| PyRuntimeError::new_err(error.to_string()))?
+                .to_vec();
+
+            Python::with_gil(|py| {
+                Py::new(py, NativeResponse::new(status, headers, body))
+            })
+        })
+    }
+}
+~~~
+
+File: rust-http/src/lib.rs
+
+~~~rust
+mod client;
+mod response;
+
+use pyo3::prelude::*;
+
+#[pymodule]
+fn django_fusion_rust(module: &Bound<'_, PyModule>) -> PyResult<()> {
+    module.add_class::<client::HttpClient>()?;
+    module.add_class::<response::NativeResponse>()?;
+    Ok(())
+}
+~~~
+
+Implementation caveats:
+
+- Compile this against the selected PyO3 versions. Treat snippets as an implementation starting point, not a substitute for compile-time verification.
+- Add typed mapping for timeout, DNS, connect, TLS, protocol, and body errors before stabilizing the API.
+- Validate URL schemes and apply an outbound-host policy when URLs can be user-controlled. This is required for SSRF protection.
+- Default to no redirects, enforce request/response size limits, and never log secrets or body contents.
+- Add explicit cancellation and resource cleanup tests.
+- Do not create a Tokio runtime per request. Use the async runtime integration and a reusable reqwest client.
+
+## 8. Python API
+
+The Python facade is the stable public contract. It selects Rust when installed and configured, otherwise HTTPX can be used as a fallback.
+
+### 8.1 Exceptions
+
+File: src/django_fusion/core/http/exceptions.py
+
+~~~python
+"""HTTP client exceptions exposed by django-fusion."""
+
+class FusionHTTPError(Exception):
+    """Base exception for outbound HTTP failures."""
+
+
+class FusionHTTPTimeout(FusionHTTPError):
+    """Raised when an outbound request exceeds its timeout."""
+
+
+class FusionHTTPConnectionError(FusionHTTPError):
+    """Raised when DNS, connection, or TLS setup fails."""
+
+
+class FusionHTTPResponseError(FusionHTTPError):
+    """Raised when response handling fails."""
+
+
+class FusionHTTPBackendUnavailable(FusionHTTPError):
+    """Raised when a requested optional backend is unavailable."""
+~~~
+
+### 8.2 Configuration
+
+File: src/django_fusion/core/http/config.py
+
+~~~python
+"""Typed configuration for the optional HTTP client."""
+
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True, slots=True)
+class HTTPClientConfig:
+    """Immutable configuration for one reusable outbound HTTP client.
+
+    Attributes:
+        backend: auto, rust, or httpx.
+        timeout: Total request timeout in seconds.
+        connect_timeout: Connection establishment timeout in seconds.
+        max_connections: Maximum concurrent connections.
+        max_keepalive_connections: Maximum idle pooled connections.
+        follow_redirects: Whether redirects are followed.
+        verify_tls: Whether TLS certificates are verified.
+    """
+
+    backend: str = "auto"
+    timeout: float = 15.0
+    connect_timeout: float = 3.0
+    max_connections: int = 100
+    max_keepalive_connections: int = 20
+    follow_redirects: bool = False
+    verify_tls: bool = True
+
+    def __post_init__(self) -> None:
+        """Reject invalid configuration early."""
+        if self.backend not in {"auto", "rust", "httpx"}:
+            raise ValueError("backend must be auto, rust, or httpx")
+        if self.timeout <= 0 or self.connect_timeout <= 0:
+            raise ValueError("timeouts must be greater than zero")
+        if self.max_connections < 1:
+            raise ValueError("max_connections must be positive")
+        if not 0 <= self.max_keepalive_connections <= self.max_connections:
+            raise ValueError("invalid keepalive connection limit")
+~~~
+
+### 8.3 Public client contract
+
+File: src/django_fusion/core/http/client.py
+
+~~~python
+"""Public outbound HTTP client facade."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any, Mapping
+
+from .config import HTTPClientConfig
+from .exceptions import FusionHTTPBackendUnavailable
+
+
+@dataclass(slots=True)
+class Response:
+    """Backend-independent HTTP response."""
+
+    status_code: int
+    headers: Mapping[str, str]
+    content: bytes
+
+    @property
+    def text(self) -> str:
+        """Decode response bytes as UTF-8."""
+        return self.content.decode("utf-8")
+
+    def json(self) -> Any:
+        """Decode a JSON response."""
+        import json
+        return json.loads(self.content)
+
+    @property
+    def ok(self) -> bool:
+        """Return whether the response status is 2xx."""
+        return 200 <= self.status_code < 300
+
+    def raise_for_status(self) -> None:
+        """Raise when the response is not successful."""
+        if not self.ok:
+            from .exceptions import FusionHTTPResponseError
+            raise FusionHTTPResponseError(
+                f"HTTP request failed with status {self.status_code}"
+            )
+
+
+class Client:
+    """Reusable async HTTP client with an optional Rust backend.
+
+    Create one client per application/service lifecycle and reuse it.
+    Do not construct a new client for every Django view.
+    """
+
+    def __init__(self, config: HTTPClientConfig | None = None) -> None:
+        """Initialize the selected backend lazily."""
+        self.config = config or HTTPClientConfig()
+        self._backend = self._build_backend()
+
+    def _build_backend(self):
+        """Select Rust when available, otherwise use HTTPX in auto mode."""
+        backend = self.config.backend
+
+        if backend in {"auto", "rust"}:
+            try:
+                from .backends.rust import RustBackend
+                return RustBackend(self.config)
+            except ImportError:
+                if backend == "rust":
+                    raise FusionHTTPBackendUnavailable(
+                        "Install the django-fusion Rust HTTP extra."
+                    ) from None
+
+        from .backends.python import HTTPXBackend
+        return HTTPXBackend(self.config)
+
+    async def request(
+        self,
+        method: str,
+        url: str,
+        *,
+        headers: Mapping[str, str] | None = None,
+        content: bytes | None = None,
+        json: Any = None,
+    ) -> Response:
+        """Send an asynchronous request using the selected backend."""
+        import json as json_module
+
+        request_headers = dict(headers or {})
+        body = content
+        if json is not None:
+            body = json_module.dumps(json, separators=(",", ":")).encode("utf-8")
+            request_headers.setdefault("content-type", "application/json")
+
+        return await self._backend.request(
+            method, url, headers=request_headers, body=body
+        )
+
+    async def get(self, url: str, **kwargs: Any) -> Response:
+        """Send GET."""
+        return await self.request("GET", url, **kwargs)
+
+    async def post(self, url: str, **kwargs: Any) -> Response:
+        """Send POST."""
+        return await self.request("POST", url, **kwargs)
+
+    async def put(self, url: str, **kwargs: Any) -> Response:
+        """Send PUT."""
+        return await self.request("PUT", url, **kwargs)
+
+    async def patch(self, url: str, **kwargs: Any) -> Response:
+        """Send PATCH."""
+        return await self.request("PATCH", url, **kwargs)
+
+    async def delete(self, url: str, **kwargs: Any) -> Response:
+        """Send DELETE."""
+        return await self.request("DELETE", url, **kwargs)
+
+    async def aclose(self) -> None:
+        """Close the backend connection pool."""
+        await self._backend.aclose()
+
+    async def __aenter__(self) -> "Client":
+        """Return this client as an async context manager."""
+        return self
+
+    async def __aexit__(self, *_: object) -> None:
+        """Close this client when leaving the context."""
+        await self.aclose()
+~~~
+
+The facade defines the first API contract. The backend implementations, tests, and exact PyO3 method signature must be completed and verified before release.
+
+### 8.4 Rust backend
+
+File: src/django_fusion/core/http/backends/rust.py
+
+~~~python
+"""Adapter for the optional PyO3 extension."""
+
+from typing import Mapping
+
+from django_fusion.core.http.client import Response
+from django_fusion.core.http.config import HTTPClientConfig
+
+
+class RustBackend:
+    """Use the native Rust extension for outbound requests."""
+
+    def __init__(self, config: HTTPClientConfig) -> None:
+        """Create one persistent native client."""
+        from django_fusion_rust import HttpClient
+
+        self._client = HttpClient(
+            timeout_ms=int(config.timeout * 1000),
+            connect_timeout_ms=int(config.connect_timeout * 1000),
+            pool_idle_timeout_ms=90_000,
+        )
+
+    async def request(
+        self,
+        method: str,
+        url: str,
+        *,
+        headers: Mapping[str, str],
+        body: bytes | None,
+    ) -> Response:
+        """Execute without blocking the active asyncio loop."""
+        native = await self._client.request(method, url, dict(headers), body)
+        return Response(
+            status_code=native.status_code,
+            headers=native.headers,
+            content=bytes(native.content()),
+        )
+
+    async def aclose(self) -> None:
+        """Release resources when explicit native close is implemented."""
+        return None
+~~~
+
+Verify the actual PyO3-generated call signature in an extension smoke test. The Python facade must not expose Rust-specific types.
+
+### 8.5 HTTPX fallback
+
+File: src/django_fusion/core/http/backends/python.py
+
+~~~python
+"""HTTPX fallback for installations without the Rust extension."""
+
+from typing import Mapping
+
+import httpx
+
+from django_fusion.core.http.client import Response
+from django_fusion.core.http.config import HTTPClientConfig
+
+
+class HTTPXBackend:
+    """Async HTTPX implementation of the shared backend contract."""
+
+    def __init__(self, config: HTTPClientConfig) -> None:
+        """Create a reusable HTTPX connection pool."""
+        self._client = httpx.AsyncClient(
+            timeout=httpx.Timeout(
+                config.timeout,
+                connect=config.connect_timeout,
+            ),
+            limits=httpx.Limits(
+                max_connections=config.max_connections,
+                max_keepalive_connections=config.max_keepalive_connections,
+            ),
+            follow_redirects=config.follow_redirects,
+            verify=config.verify_tls,
+        )
+
+    async def request(
+        self,
+        method: str,
+        url: str,
+        *,
+        headers: Mapping[str, str],
+        body: bytes | None,
+    ) -> Response:
+        """Send a request and normalize its response."""
+        response = await self._client.request(
+            method, url, headers=headers, content=body
+        )
+        return Response(
+            status_code=response.status_code,
+            headers=dict(response.headers),
+            content=response.content,
+        )
+
+    async def aclose(self) -> None:
+        """Close the HTTPX connection pool."""
+        await self._client.aclose()
+~~~
+
+Declare HTTPX as an optional dependency for this fallback. Do not make an undeclared optional import a hidden requirement.
+
+## 9. Django request/response adapters
+
+File: src/django_fusion/core/http/django.py
+
+~~~python
+"""Explicit adapters between Django HTTP objects and plain data."""
+
+from dataclasses import dataclass
+from typing import Mapping
+
+from django.http import HttpRequest, HttpResponse, JsonResponse
+
+
+@dataclass(frozen=True, slots=True)
+class DjangoRequestSnapshot:
+    """Bounded immutable request metadata for processing outside Django."""
+
+    method: str
+    path: str
+    query_string: str
+    headers: Mapping[str, str]
+    content_type: str
+    body: bytes
+
+
+class DjangoRequestAdapter:
+    """Extract a deliberate snapshot from a Django HttpRequest.
+
+    This does not replace middleware, authentication, sessions, uploads,
+    request streaming, or the ASGI scope.
+    """
+
+    @staticmethod
+    def from_django(
+        request: HttpRequest,
+        *,
+        max_body_bytes: int = 1_048_576,
+    ) -> DjangoRequestSnapshot:
+        """Copy bounded request metadata and body bytes."""
+        content_length = request.META.get("CONTENT_LENGTH")
+        if content_length and int(content_length) > max_body_bytes:
+            raise ValueError("request body exceeds configured limit")
+
+        body = request.body
+        if len(body) > max_body_bytes:
+            raise ValueError("request body exceeds configured limit")
+
+        headers = {
+            key.removeprefix("HTTP_").replace("_", "-").lower(): value
+            for key, value in request.META.items()
+            if key.startswith("HTTP_")
+        }
+
+        return DjangoRequestSnapshot(
+            method=request.method,
+            path=request.path,
+            query_string=request.META.get("QUERY_STRING", ""),
+            headers=headers,
+            content_type=request.content_type or "",
+            body=body,
+        )
+
+
+class DjangoResponseAdapter:
+    """Build Django responses from normalized application data."""
+
+    @staticmethod
+    def json(data: object, *, status: int = 200) -> JsonResponse:
+        """Return JSON using Django's standard response machinery."""
+        return JsonResponse(data, safe=not isinstance(data, list), status=status)
+
+    @staticmethod
+    def bytes(
+        body: bytes,
+        *,
+        status: int = 200,
+        content_type: str = "application/octet-stream",
+        headers: Mapping[str, str] | None = None,
+    ) -> HttpResponse:
+        """Build a byte response with validated headers."""
+        response = HttpResponse(body, status=status, content_type=content_type)
+        for name, value in (headers or {}).items():
+            if any(char in name or char in value for char in ("\r", "\n")):
+                raise ValueError("invalid response header")
+            response[name] = value
+        return response
+~~~
+
+Important: request.body can materialize the entire body and may conflict with prior stream consumption. This adapter is opt-in and bounded. Multipart uploads must remain under Django's upload-handler lifecycle rather than being copied wholesale into Rust.
+
+## 10. django-bolt integration
+
+The repository already has a bolt extra. Extend its existing integration; do not add a second server.
+
+Responsibilities:
+
+- django-bolt: Rust-powered inbound HTTP server and supported Django bridge.
+- Django: middleware, auth, sessions, ORM, Wagtail, signals, and application behavior.
+- django-fusion: generic configuration, optional integration discovery, health checks, and adapter contracts.
+- Rust outbound extension: external HTTP client only.
+
+Rules:
+
+1. Inspect src/django_fusion/plugins/apis/ before editing.
+2. Preserve existing public import paths and documented Bolt behavior.
+3. Guard optional imports.
+4. Do not create a competing runserver or server command.
+5. Test middleware ordering, authentication, sessions, Wagtail, fragments, SSE, streaming, and shutdown.
+6. Document unsupported behaviors explicitly.
+7. Keep standard Django ASGI deployment as the fallback.
+
+Optional install:
+
+~~~bash
+uv add "django-fusion[bolt]"
+~~~
+
+The exact server command and settings must follow the installed django-bolt version's current API. Verify it rather than copying a potentially stale command.
+
+## 11. Settings contract
+
+Suggested settings, to be integrated through existing django-fusion configuration conventions:
+
+~~~python
+FUSION_HTTP = {
+    "BACKEND": "auto",                 # auto | rust | httpx
+    "TIMEOUT": 15.0,
+    "CONNECT_TIMEOUT": 3.0,
+    "MAX_CONNECTIONS": 100,
+    "MAX_KEEPALIVE_CONNECTIONS": 20,
+    "FOLLOW_REDIRECTS": False,
+    "VERIFY_TLS": True,
+    "MAX_RESPONSE_BYTES": 10 * 1024 * 1024,
+    "MAX_REQUEST_BYTES": 1 * 1024 * 1024,
+    "ALLOWED_HOSTS": [],               # optional outbound allow-list
+}
+~~~
+
+Security defaults:
+
+- TLS verification enabled.
+- Redirect following disabled unless explicitly enabled.
+- No automatic retries for non-idempotent methods.
+- Strict request and response size limits.
+- Explicit outbound host policy for user-controlled URLs.
+- Never forward Django cookies, Authorization, or internal headers by default.
+- Never log authorization headers, cookies, secrets, or body contents.
+
+## 12. Retries, pooling, and concurrency
+
+### Retry policy
+
+Retries are opt-in and method-aware:
+
+- Default: no retries.
+- Candidate methods: GET, HEAD, OPTIONS.
+- PUT/DELETE only when the caller accepts their idempotency semantics.
+- POST only with an idempotency key and a remote API that honors it.
+- Retry only selected transient failures and status codes.
+- Use exponential backoff with jitter and a maximum elapsed-time budget.
+- Respect valid Retry-After values.
+- Never retry TLS certificate errors, malformed URLs, validation failures, or arbitrary 4xx responses.
+
+### Pooling and backpressure
+
+- One reusable client per process/application lifecycle.
+- Configure maximum idle connections per host and bounded global concurrency.
+- Reuse keep-alive and TLS sessions through reqwest.
+- Do not instantiate a client per view.
+- Use a semaphore or bounded queue to prevent unbounded task creation.
+- Fail predictably when the concurrency limit is reached.
+- Measure memory under load, not only requests per second.
+
+## 13. Streaming
+
+The first NativeResponse implementation buffers the entire body. It is suitable only for bounded API responses.
+
+Before declaring streaming support:
+
+1. Add a Rust stream abstraction over reqwest's byte stream.
+2. Expose it as an async iterator or Python async generator.
+3. Ensure cancellation drops the Rust stream.
+4. Apply backpressure.
+5. Enforce byte limits and idle timeouts.
+6. Test client disconnects and cancellation.
+7. Integrate with Django StreamingHttpResponse only where the hosting server supports the behavior correctly.
+
+Do not simulate streaming by slicing a fully buffered body.
+
+## 14. Errors and observability
+
+Normalize errors into stable public exceptions:
+
+| Failure | Public exception |
+|---|---|
+| Invalid URL or method | ValueError / validation error |
+| DNS, connect, or TLS failure | FusionHTTPConnectionError |
+| Timeout | FusionHTTPTimeout |
+| Response decoding | FusionHTTPResponseError |
+| Missing optional extension | FusionHTTPBackendUnavailable |
+| Non-2xx response | Explicit raise_for_status() |
+
+Observability requirements:
+
+- Structured logs with method, host, status, elapsed time, backend, and correlation ID.
+- Never log credentials, cookies, sensitive URL query strings, or body contents.
+- Follow existing structlog conventions.
+- Add Rust tracing spans where practical.
+- Keep metric labels low-cardinality. Do not label metrics with full URLs, user IDs, or arbitrary error messages.
+
+## 15. Testing strategy
+
+### Python tests
+
+- Public imports work with the base installation.
+- Missing Rust extension falls back or raises the documented exception.
+- HTTPX and Rust backends satisfy the same contract.
+- JSON, bytes, headers, status, and error behavior.
+- Timeout and connection failure mapping.
+- Redirect and TLS configuration.
+- Request and response size limits.
+- Django request metadata extraction.
+- Request body limit and consumed-body behavior.
+- Header sanitization and response header validation.
+- Async cancellation and client cleanup.
+- Optional dependency import safety.
+
+### Rust tests
+
+- Client construction and invalid timeout validation.
+- Method parsing and header serialization.
+- Response body handling.
+- Timeout and connection error mapping.
+- Redirect behavior.
+- Concurrent requests using one client.
+- Streaming cancellation and size limits when implemented.
+
+### Django integration tests
+
+- Middleware ordering and request lifecycle.
+- Session and authentication behavior.
+- Wagtail page and admin routes.
+- HTMX/Unpoly fragment responses.
+- SSE and streaming.
+- CSRF and security middleware.
+- Graceful shutdown and lifespan behavior.
+- Standard ASGI fallback remains unchanged.
+
+Use local mock servers or deterministic test transports. The default suite must not require public internet access.
+
+## 16. Benchmark plan
+
+Compare identical endpoints, payloads, concurrency, connection reuse, TLS settings, and hardware.
+
+### Baselines
+
+1. HTTPX AsyncClient.
+2. Rust reqwest through PyO3.
+3. Standalone Rust reqwest benchmark as an upper-bound reference, not a fair Django comparison.
+4. Existing Django ASGI deployment.
+5. django-bolt deployment using the same Django view and middleware where supported.
+
+### Metrics
+
+- Requests per second.
+- P50, P95, and P99 latency.
+- CPU utilization.
+- RSS memory per worker.
+- Allocation and response-copy overhead.
+- Connection reuse rate.
+- Error and timeout rate.
+- Cold-start and warm-pool behavior.
+
+### Workloads
+
+- Small JSON response: 1 KB.
+- Medium JSON response: 64 KB.
+- Large response: 1 MB.
+- Concurrent outbound fan-out to a controlled local server.
+- Slow upstream and timeout scenario.
+- Keep-alive enabled and disabled.
+- TLS enabled.
+- Streaming after the streaming implementation exists.
+
+Record hardware, OS, Python/Rust versions, dependency versions, worker count, concurrency, warm-up duration, and command. Never put unverified performance numbers in README badges or marketing copy.
+
+## 17. Packaging
+
+Keep the root package's setuptools backend.
+
+After the extension is published and supported wheels exist, add optional extras:
+
+~~~toml
+[project.optional-dependencies]
+httpx = ["httpx>=0.27"]
+rust-http = ["django-fusion-rust>=0.1.0"]
+http = ["httpx>=0.27"]
+~~~
+
+If auto mode selects Rust when installed and otherwise HTTPX, the http extra should install HTTPX. The rust-http extra must not reference an unpublished distribution in a release branch.
+
+Build wheels for supported Python/platform combinations. Start with Linux x86_64 and aarch64, macOS arm64/x86_64, and Windows x86_64 only when CI can validate them. Document Rust toolchain requirements for source builds.
+
+## 18. Phased implementation plan
+
+Each phase should be a separate reviewable pull request. Do not combine the server integration, outbound client, and packaging changes into one large change.
+
+### Phase 0 — Repository audit and design freeze
+
+Deliverables:
+- Inspect current Bolt integration and plugin loading.
+- Confirm supported Python/Django matrix and configuration conventions.
+- Confirm extension distribution and wheel strategy.
+- Add DF-024 to docs/INDEX.md.
+- Agree on API and security defaults.
+
+Exit criteria:
+- Architecture approved without source changes.
+- Existing tests and package build are green.
+
+### Phase 1 — Python contract and HTTPX baseline
+
+Deliverables:
+- core/http package.
+- Typed config, exceptions, Response, Client, HTTPX backend.
+- Django request/response adapters.
+- Tests for optional imports and lifecycle.
+
+Exit criteria:
+- Base package remains import-safe.
+- HTTPX implementation passes contract tests.
+- No Rust dependency is required.
+
+### Phase 2 — Rust crate and PyO3 client
+
+Deliverables:
+- Separate rust-http crate.
+- Reqwest client with persistent connection pool.
+- PyO3 async API.
+- Native response object and typed error mapping.
+- Rust unit tests and Python extension smoke tests.
+
+Exit criteria:
+- Extension builds in CI.
+- Awaiting native requests does not block the event loop.
+- Multiple requests reuse one client.
+
+### Phase 3 — Backend parity and security
+
+Deliverables:
+- RustBackend adapter.
+- Backend selection and fallback.
+- Host allow-list and size limits.
+- Redirect/TLS policy.
+- Opt-in retry policy.
+- Cancellation and shutdown tests.
+
+Exit criteria:
+- Shared contract tests pass against HTTPX and Rust.
+- Security tests cover SSRF-sensitive URL handling and header leakage.
+
+### Phase 4 — Inbound django-bolt fusion
+
+Deliverables:
+- Audit and update existing plugins/apis integration.
+- Document Bolt setup and supported behavior.
+- Add middleware, auth, Wagtail, fragment, SSE, streaming, and shutdown tests.
+- Keep standard ASGI deployment as fallback.
+
+Exit criteria:
+- No duplicate server implementation.
+- No regression in supported Django/Wagtail behavior.
+
+### Phase 5 — Streaming and performance
+
+Deliverables:
+- True Rust response streaming.
+- Bounded concurrency and backpressure.
+- Cancellation propagation.
+- Reproducible benchmark suite and methodology.
+
+Exit criteria:
+- Memory remains bounded for large responses.
+- Performance improvements are repeatable.
+- No unsupported numerical claims.
+
+### Phase 6 — Release and documentation
+
+Deliverables:
+- Wheels and source distribution.
+- Optional extras and installation docs.
+- DF-024 API reference and examples.
+- Changelog and release notes.
+- Compatibility matrix and migration guide.
+
+Exit criteria:
+- Clean installs work with base, HTTPX, Rust, and Bolt extras independently.
+- pytest, Ruff, Rust tests, wheel build, and package checks pass.
+- No PyPI publish or version bump without explicit release approval.
+
+## 19. Small AI implementation prompts
+
+Run one prompt per phase from the django-fusion repository root. Require the agent to inspect current source before editing.
+
+### Prompt 0 — Audit
+
+> Inspect AGENTS.md, PROMPTS.md, pyproject.toml, the current plugins/apis/ Bolt integration, config conventions, and tests. Produce a file-level implementation plan for DF-024. Do not edit files. Identify compatibility risks and confirm the separate Maturin crate strategy.
+
+### Prompt 1 — Python contract
+
+> Implement Phase 1 of DF-024 only. Add the optional HTTP client facade, typed config, exceptions, HTTPX backend, and bounded Django request/response adapters. Preserve import safety and current setuptools packaging. Add focused tests and Python docstrings. Do not add Rust code or change the Bolt integration.
+
+### Prompt 2 — Rust extension
+
+> Implement Phase 2 of DF-024 in the isolated rust-http distribution using PyO3, pyo3-async-runtimes, Tokio, and reqwest. Keep the root django-fusion build backend unchanged. Add Rust tests, extension smoke tests, and reproducible local build instructions. Do not claim untested platform support.
+
+### Prompt 3 — Backend parity and security
+
+> Implement Phase 3 of DF-024. Make the Rust backend satisfy the same contract as HTTPX. Add SSRF controls, URL validation, size limits, safe redirect defaults, typed errors, cancellation tests, and opt-in idempotent retries. Do not retry POST without an idempotency policy.
+
+### Prompt 4 — Django-Bolt integration
+
+> Implement Phase 4 of DF-024 by extending the existing django-bolt integration rather than creating a second server. Verify current django-bolt APIs and supported Django behavior. Add integration tests for middleware, auth, sessions, Wagtail, fragments, SSE, streaming, and shutdown. Preserve standard ASGI deployment.
+
+### Prompt 5 — Streaming and benchmarks
+
+> Implement Phase 5 of DF-024. Add true streaming with backpressure and cancellation, then benchmark HTTPX, Rust through PyO3, and inbound Django/Bolt deployments under identical workloads. Record environment and methodology. Do not invent performance claims.
+
+### Prompt 6 — Release readiness
+
+> Complete Phase 6 of DF-024. Validate base, HTTPX, Rust, and Bolt installation combinations; build wheels and sdist; run Python/Rust tests, Ruff, and package checks; update docs index and changelog. Do not publish to PyPI, tag, or change the package version without explicit approval.
+
+## 20. Definition of done
+
+- [ ] Existing django-fusion public imports and documented behavior remain compatible.
+- [ ] Base install works without Rust, HTTPX, or django-bolt.
+- [ ] Rust extension is an isolated optional distribution.
+- [ ] Python facade has one stable API across supported backends.
+- [ ] Django adapters are explicit, bounded, and preserve Django's lifecycle.
+- [ ] Reusable clients and connection pools are used.
+- [ ] ASGI event loop is never blocked by synchronous native calls.
+- [ ] Retries are safe, bounded, and opt-in.
+- [ ] Streaming is true streaming, not buffered chunk slicing.
+- [ ] SSRF, TLS, redirects, secrets, and body-size controls are tested.
+- [ ] Bolt integration reuses the existing plugin and is tested against the supported matrix.
+- [ ] Benchmarks are reproducible and contain no fabricated claims.
+- [ ] Docs index, changelog, tests, and package metadata are updated.
+- [ ] No release or publish action occurs without approval.
+
+## 21. References
+
+- [django-fusion repository](https://github.com/mammhoud/django-fusion)
+- [Current README](https://github.com/mammhoud/django-fusion/blob/generic/README.md)
+- [Agent instructions](https://github.com/mammhoud/django-fusion/blob/generic/AGENTS.md)
+- [PyO3 guide](https://pyo3.rs/)
+- [Maturin guide](https://www.maturin.rs/)
+- [Reqwest documentation](https://docs.rs/reqwest/latest/reqwest/)
+- [Tokio documentation](https://docs.rs/tokio/latest/tokio/)
+- [Django ASGI deployment](https://docs.djangoproject.com/en/stable/howto/deployment/asgi/)
+- [django-bolt repository](https://github.com/dj-bolt/django-bolt)
+
+---
+
+**Implementation policy:** DF-024 remains a proposal until its phases are implemented, reviewed, and tested. This document is not evidence that the code, benchmarks, or compatibility matrix already exist.
