@@ -3,15 +3,16 @@
 > Repository: [mammhoud/django-fusion](https://github.com/mammhoud/django-fusion)  
 > Target branch: generic  
 > Document ID: DF-024  
-> Status: Implementation blueprint  
+> Status: Expanded implementation blueprint  
 > Last updated: 2026-12-18
 
 ## 1. Executive summary
 
-This document defines two complementary capabilities for django-fusion:
+This document defines three complementary first-party capabilities for django-fusion:
 
-1. **Inbound server:** build and maintain the Rust HTTP/ASGI server inside django-fusion itself. Django remains the ASGI application and owns its Python lifecycle.
-2. **Outbound client:** expose a Requests-inspired Python API backed by Rust reqwest, Tokio, and PyO3.
+1. **API framework:** provide a Django-native API layer for routing, typed inputs, validation, authentication, permissions, serialization, OpenAPI, and optional CRUD helpers.
+2. **Inbound server:** build and maintain the Rust HTTP/ASGI server inside django-fusion itself. Django remains the ASGI application and owns its Python lifecycle.
+3. **Outbound client:** expose a Requests-inspired Python API backed by Rust reqwest, Tokio, and PyO3.
 
 `django-bolt` is deprecated as a django-fusion integration target. New work must not depend on it, extend it, or require it at runtime. The Rust server and client capabilities belong to django-fusion.
 
@@ -20,8 +21,10 @@ They must remain separate adapters. An incoming Django HttpRequest is not the sa
 ### Recommended decision
 
 - Remove django-bolt completely from django-fusion. This includes its optional dependency extra, bridge modules, imports, exports, settings, plugin registrations, runtime hooks, documentation, tests, and CI references. Do not retain a compatibility shim or runtime dependency inside django-fusion. If downstream projects need a transition period, document their migration separately; the django-fusion package itself must become Bolt-free.
+- Build a first-party API framework that preserves the useful developer experience of the existing Bolt integration without importing or depending on django-bolt.
 - Build the inbound Rust HTTP/ASGI server as a first-party django-fusion component.
 - Build the outbound client as a first-party Rust component using reqwest and Tokio, exposed through the django-fusion package.
+- Keep the API framework, inbound server, and outbound client as independently usable layers with explicit contracts.
 - Keep Django's HttpRequest, HttpResponse, middleware, authentication, sessions, uploads, ORM, and Wagtail lifecycle in Python.
 - Keep a Python-only ASGI deployment path available as a fallback. The native server is an optional acceleration/runtime feature, not a mandatory install dependency.
 - Measure performance against HTTPX and the existing deployment before making performance claims.
@@ -59,13 +62,17 @@ The repository was checked on the generic branch. Relevant observed facts:
 - PyO3 bindings and a Python facade.
 - Async API, connection pooling, timeouts, size limits, retries for safe operations, streaming, and structured errors.
 - Django request/response conversion helpers.
+- First-party Django-native API framework: route registration, typed request parsing, validation, authentication and permissions integration, serialization, OpenAPI generation, and optional CRUD/ViewSet abstractions.
 - First-party Rust HTTP/ASGI server owned by django-fusion.
 - First-party Rust outbound HTTP client owned by django-fusion.
+- WebSocket and SSE support only through explicit protocol adapters with conformance tests.
 - Tests, benchmarks, packaging, documentation, and migration guidance.
 
 ### Excluded from the first release
 
 - Replacing Django ORM, middleware, auth, sessions, or Wagtail.
+- Replacing Django's standard URL resolver or requiring every Django view to use the new API framework.
+- Moving business logic, ORM execution, authentication policy, or permission decisions into Rust.
 - Reimplementing the complete requests package and all its extension points.
 - Automatic retries for arbitrary POST requests.
 - An implicit proxy that forwards every Django request to another service.
@@ -104,7 +111,7 @@ reqwest + Tokio + Hyper
 External HTTP services
 ~~~
 
-The inbound server and outbound client are separate first-party capabilities. A deployment may enable either or both. The standard Python ASGI server remains a supported fallback.
+The API framework, inbound server, and outbound client are separate first-party capabilities. The API framework must work on ordinary Django ASGI/WSGI deployments; the Rust server is optional. A deployment may enable the API framework, Rust server, and Rust client independently. The standard Python ASGI server remains a supported fallback.
 
 ### Why separate adapters?
 
@@ -112,14 +119,20 @@ An incoming Django request has application-server lifecycle, middleware, upload,
 
 Public concepts:
 
-- DjangoRequestAdapter: extracts an explicit, bounded snapshot from an inbound request.
-- Client: sends outbound HTTP requests.
-- DjangoResponseAdapter: converts normalized response data into a Django response.
+- `Router` / `API` / route decorators: register API endpoints without requiring django-bolt.
+- Typed request models and validation adapters: parse path, query, headers, and bodies with predictable error responses.
+- Authentication and permission adapters: integrate Django auth and provide extension points without moving policy into Rust.
+- `Schema` / OpenAPI generator: produce a documented API contract from registered routes and schemas.
+- Optional `ViewSet` / CRUD helpers: reduce repetitive model API code while retaining Django ORM ownership.
+- `DjangoRequestAdapter`: extracts an explicit, bounded snapshot from an inbound request.
+- `Client`: sends outbound HTTP requests.
+- `DjangoResponseAdapter`: converts normalized response data into a Django response.
 
 ## 5. Technology choices
 
 | Layer | Technology | Responsibility |
 |---|---|---|
+| API framework | Python-first, Django-native interfaces | Routing, validation, auth adapters, serialization, OpenAPI, optional CRUD |
 | Inbound server | Hyper + Tokio + first-party ASGI bridge | Rust-powered HTTP/1.1 and HTTP/2 serving |
 | Outbound HTTP | reqwest | HTTP client and connection pool |
 | Async runtime | Tokio | Async execution |
@@ -812,17 +825,67 @@ class DjangoResponseAdapter:
 
 Important: request.body can materialize the entire body and may conflict with prior stream consumption. This adapter is opt-in and bounded. Multipart uploads must remain under Django's upload-handler lifecycle rather than being copied wholesale into Rust.
 
-## 10. First-party Rust HTTP/ASGI server
+## 10. First-party API framework (replacement for Bolt API features)
+
+The API framework is a Python-first layer owned by django-fusion. It must work with Django's normal ASGI/WSGI deployment and must not require the Rust server or Rust client. Rust may accelerate transport, but it must not own route semantics or application policy.
+
+### 10.1 Public API design
+
+Define and document a small, stable surface before implementation. Candidate shape (illustrative; validate against existing django-fusion naming conventions):
+
+~~~python
+from django_fusion.api import API, Router
+
+api = API(title="Example API", version="1.0.0")
+router = Router(prefix="/users", tags=["users"])
+
+@router.get("/{user_id}")
+async def get_user(user_id: int):
+    ...
+
+api.include_router(router)
+~~~
+
+The final API must be designed after auditing existing django-fusion APIs. Do not copy Bolt names or internals merely for familiarity.
+
+### 10.2 Required capabilities
+
+- Route registration for HTTP methods, path parameters, route names, prefixes, and tags.
+- Typed parsing for path, query, headers, cookies, and JSON/body inputs.
+- Validation errors with a stable, documented JSON error format and correct HTTP status codes.
+- Sync and async Django handlers, with clear rules for sync ORM access and async safety.
+- Django authentication integration and pluggable authentication backends (session, token/JWT, API key) without making any mechanism mandatory.
+- Permission classes/hooks with explicit evaluation order and consistent denial responses.
+- Serialization for primitives, mappings, dataclasses, Django model serializers/adapters, and supported schema types. Keep serialization replaceable and benchmark msgspec only if it is retained as a non-Bolt dependency.
+- OpenAPI 3.x generation, operation IDs, tags, request/response schemas, auth schemes, and schema endpoint.
+- Dependency injection/request-scoped dependencies only if lifecycle and cleanup semantics are fully specified.
+- Optional CRUD/ViewSet helpers for common Django ORM patterns. They must be opt-in and must not hide query count, transaction, permission, or pagination behavior.
+- Pagination, filtering, ordering, and exception handling as reusable optional components.
+- API versioning and deprecation metadata without hard-coding a single versioning strategy.
+
+### 10.3 Compatibility and migration
+
+- Inventory all public Bolt features currently used by django-fusion consumers before defining parity.
+- Publish a feature matrix: supported, intentionally omitted, or deferred.
+- Provide migration examples from Bolt routes, request models, auth, permissions, and OpenAPI usage to the new django-fusion API.
+- Do not promise source compatibility with django-bolt. Preserve django-fusion public APIs where practical and document breaking changes.
+- Keep the API framework independent of the Rust server so users can migrate in stages.
+
+### 10.4 API framework tests
+
+Test route matching, method handling, path/query/body validation, malformed JSON, sync/async handlers, exception mapping, auth, permissions, CSRF/session interaction, schema generation, pagination, CRUD permission enforcement, ORM query behavior, and normal Django ASGI/WSGI deployment.
+
+## 11. First-party Rust HTTP/ASGI server
 
 The inbound server is a first-party django-fusion capability. It must implement the ASGI protocol and host the existing Django ASGI application without replacing Django middleware, authentication, sessions, ORM, Wagtail, signals, or application lifecycle.
 
-### 10.1 Ownership
+### 11.1 Ownership
 
 - django-fusion Rust server: TCP listeners, HTTP parsing, HTTP/1.1 and HTTP/2, connection lifecycle, keep-alive, TLS configuration hooks, graceful shutdown, request limits, and transport-level backpressure.
 - ASGI bridge: translate HTTP requests into ASGI scopes/events, invoke the configured Python ASGI callable, consume ASGI response events, and propagate disconnect/cancellation events.
 - Django: middleware, routing, auth, sessions, CSRF, uploads, ORM, Wagtail, streaming responses, and application behavior.
 
-### 10.2 Rust server design
+### 11.2 Rust server design
 
 Use Tokio + Hyper (with hyper-util and http-body-util as needed) for the transport. Keep the ASGI bridge as a narrowly defined Python boundary. Do not reimplement Django routing or middleware in Rust.
 
@@ -839,11 +902,11 @@ The server must:
 9. Implement graceful shutdown and drain active requests within a configured deadline.
 10. Keep the Python ASGI server fallback operational.
 
-### 10.3 Python API and command
+### 11.3 Python API and command
 
 Expose a framework-owned server entry point, for example `django-fusion serve` or `python -m django_fusion.server`. Confirm the project's existing management-command conventions before choosing the final public command. Configuration should be typed and documented, with host, port, worker count, TLS, limits, and graceful-shutdown settings.
 
-### 10.4 Complete django-bolt removal
+### 11.4 Complete django-bolt removal
 
 Remove django-bolt from django-fusion rather than maintaining a deprecated integration. The target state is a clean package with no Bolt runtime, install-time, import-time, or documentation dependency.
 
@@ -861,11 +924,11 @@ Removal scope:
 
 The final repository audit must show no active django-bolt dependency or integration reference in package code, metadata, tests, examples, or CI. Historical migration notes may mention the old integration explicitly.
 
-### 10.5 Required integration tests
+### 11.5 Required integration tests
 
 Test lifespan, middleware ordering, auth, sessions, CSRF, Wagtail routes/admin, HTMX/Unpoly fragments, SSE, streaming uploads/downloads, disconnects, cancellation, keep-alive, HTTP/2, limits, worker shutdown, and Python ASGI fallback.
 
-## 11. Settings contract
+## 12. Settings contract
 
 Suggested settings, to be integrated through existing django-fusion configuration conventions:
 
@@ -894,7 +957,7 @@ Security defaults:
 - Never forward Django cookies, Authorization, or internal headers by default.
 - Never log authorization headers, cookies, secrets, or body contents.
 
-## 12. Retries, pooling, and concurrency
+## 13. Retries, pooling, and concurrency
 
 ### Retry policy
 
@@ -919,7 +982,7 @@ Retries are opt-in and method-aware:
 - Fail predictably when the concurrency limit is reached.
 - Measure memory under load, not only requests per second.
 
-## 13. Streaming
+## 14. Streaming
 
 The first NativeResponse implementation buffers the entire body. It is suitable only for bounded API responses.
 
@@ -935,7 +998,7 @@ Before declaring streaming support:
 
 Do not simulate streaming by slicing a fully buffered body.
 
-## 14. Errors and observability
+## 15. Errors and observability
 
 Normalize errors into stable public exceptions:
 
@@ -956,7 +1019,7 @@ Observability requirements:
 - Add Rust tracing spans where practical.
 - Keep metric labels low-cardinality. Do not label metrics with full URLs, user IDs, or arbitrary error messages.
 
-## 15. Testing strategy
+## 16. Testing strategy
 
 ### Python tests
 
@@ -996,9 +1059,9 @@ Observability requirements:
 
 Use local mock servers or deterministic test transports. The default suite must not require public internet access.
 
-## 16. Benchmark plan
+## 17. Benchmark plan
 
-Compare identical endpoints, payloads, concurrency, connection reuse, TLS settings, and hardware.
+Compare identical endpoints, payloads, concurrency, connection reuse, TLS settings, and hardware. Capture a django-bolt baseline before removing it when the current repository can run it safely; treat it as a historical comparison, not a dependency of the final package. Compare equivalent API behavior, not only bare HTTP parsing.
 
 ### Baselines
 
@@ -1007,6 +1070,8 @@ Compare identical endpoints, payloads, concurrency, connection reuse, TLS settin
 3. Standalone Rust reqwest benchmark as an upper-bound reference, not a fair Django comparison.
 4. Existing Django ASGI deployment.
 5. first-party Rust server deployment using the same Django view and middleware where supported.
+6. django-bolt deployment as a pre-removal reference, using matched Django handlers and middleware where feasible.
+7. django-fusion API framework on a standard Python ASGI server versus the same API framework on the first-party Rust server.
 
 ### Metrics
 
@@ -1032,7 +1097,7 @@ Compare identical endpoints, payloads, concurrency, connection reuse, TLS settin
 
 Record hardware, OS, Python/Rust versions, dependency versions, worker count, concurrency, warm-up duration, and command. Never put unverified performance numbers in README badges or marketing copy.
 
-## 17. Packaging
+## 18. Packaging
 
 Keep the root package's setuptools backend.
 
@@ -1049,7 +1114,7 @@ If auto mode selects Rust when installed and otherwise HTTPX, the http extra sho
 
 Build wheels for supported Python/platform combinations. Start with Linux x86_64 and aarch64, macOS arm64/x86_64, and Windows x86_64 only when CI can validate them. Document Rust toolchain requirements for source builds.
 
-## 18. Phased implementation plan
+## 19. Phased implementation plan
 
 Each phase should be a separate reviewable pull request. Do not combine the server integration, outbound client, and packaging changes into one large change.
 
@@ -1110,24 +1175,38 @@ Exit criteria:
 - Shared contract tests pass against HTTPX and Rust.
 - Security tests cover SSRF-sensitive URL handling and header leakage.
 
-### Phase 4 — First-party Rust HTTP/ASGI server and Bolt removal
+### Phase 4 — First-party API framework and Bolt API replacement
 
 Deliverables:
-- Implement the first-party server and ASGI bridge without django-bolt.
-- Replace or remove all MCP/API functionality coupled to Bolt, based on the Phase 0 dependency audit.
-- Delete the Bolt bridge, optional extra, Bolt-only imports/exports/settings/registrations, and obsolete tests.
+- Define and implement the first-party API facade, Router, typed request parsing, validation, stable error responses, authentication/permission adapters, serialization, and OpenAPI generation.
+- Implement optional CRUD/ViewSet helpers only after routing and permission contracts are stable.
+- Audit Bolt API usage and publish a supported/deferred/omitted feature matrix.
+- Add migration examples for route declarations, schemas, auth, permissions, and OpenAPI.
+- Keep the API framework usable with standard Django ASGI/WSGI servers.
+
+Exit criteria:
+- Core API framework works without the Rust server and without django-bolt.
+- Routing, validation, auth, permissions, and OpenAPI have contract tests.
+- No hidden dependency on Bolt types or runtime behavior remains.
+
+### Phase 5 — First-party Rust HTTP/ASGI server and complete Bolt removal
+
+Deliverables:
+- Implement the Rust server and ASGI bridge using Tokio + Hyper without django-bolt.
+- Remove the Bolt bridge, optional extra, Bolt-only imports/exports/settings/registrations, and obsolete tests.
+- Replace or remove all MCP/API functionality coupled to Bolt, based on the Phase 0 audit and Phase 4 API framework.
 - Remove Bolt-only dependencies and update package metadata, dependency groups, lockfiles, CI, docs index, README, and examples.
-- Document downstream migration from `django-fusion[bolt]` and `django_fusion.plugins.apis.bolt` to supported django-fusion APIs or framework-native alternatives.
-- Add middleware, auth, Wagtail, fragment, SSE, streaming, and shutdown tests.
+- Document downstream migration from `django-fusion[bolt]` and `django_fusion.plugins.apis.bolt` to the first-party API framework or supported Django interfaces.
+- Add middleware, auth, Wagtail, fragment, SSE, streaming, lifespan, disconnect, and shutdown tests.
 - Keep standard ASGI deployment as fallback.
 
 Exit criteria:
 - django-fusion has no django-bolt runtime or install-time dependency and no active Bolt integration code.
-- All retained MCP/API features work without Bolt, or removed features are explicitly documented.
+- Required API/MCP capabilities work without Bolt or are explicitly documented as removed/deferred.
 - Repository-wide dependency and reference audit is clean apart from intentional historical migration documentation.
 - No regression in supported Django/Wagtail behavior.
 
-### Phase 5 — Streaming and performance
+### Phase 6 — Streaming and performance
 
 Deliverables:
 - True Rust response streaming.
@@ -1140,7 +1219,7 @@ Exit criteria:
 - Performance improvements are repeatable.
 - No unsupported numerical claims.
 
-### Phase 6 — Release and documentation
+### Phase 7 — Release and documentation
 
 Deliverables:
 - Wheels and source distribution.
@@ -1155,7 +1234,7 @@ Exit criteria:
 - pytest, Ruff, Rust tests, wheel build, and package checks pass.
 - No PyPI publish or version bump without explicit release approval.
 
-## 19. Small AI implementation prompts
+## 20. Small AI implementation prompts
 
 Run one prompt per phase from the django-fusion repository root. Require the agent to inspect current source before editing.
 
@@ -1175,21 +1254,25 @@ Run one prompt per phase from the django-fusion repository root. Require the age
 
 > Implement Phase 3 of DF-024. Make the Rust backend satisfy the same contract as HTTPX. Add SSRF controls, URL validation, size limits, safe redirect defaults, typed errors, cancellation tests, and opt-in idempotent retries. Do not retry POST without an idempotency policy.
 
-### Prompt 4 — First-party Rust server and complete Bolt removal
+### Prompt 4 — First-party API framework
 
-> Implement Phase 4 of DF-024 as a first-party Rust HTTP server inside django-fusion using Tokio and Hyper. Implement an ASGI-compliant bridge to Django's configured ASGI application. Remove django-bolt completely: delete its optional extra, bridge modules, Bolt-only imports/exports/settings/registrations, and Bolt-only dependencies. Audit MCP/API modules and rewrite required capabilities using first-party django-fusion code or supported framework-native interfaces; remove and document functionality that cannot be retained safely. Remove msgspec/PyJWT only if verified to be Bolt-only. Update tests, docs, lockfiles, CI, and package metadata. Do not add shims or hidden fallbacks. Preserve Django's middleware, auth, sessions, Wagtail, fragments, SSE, streaming, lifespan, disconnect, and shutdown behavior. Keep Python ASGI deployment as fallback. Add conformance, integration, and repository-wide dependency audit tests.
+> Implement Phase 4 of DF-024. Build the Django-native API framework independently of the Rust server: Router/API registration, typed path/query/header/body parsing, validation, stable errors, sync/async handlers, Django auth and permission adapters, serialization, and OpenAPI 3.x generation. Add optional CRUD/ViewSet helpers only after the core contracts are tested. Audit existing Bolt API usage and provide migration examples and a supported/deferred/omitted feature matrix. Do not import django-bolt or copy its internal implementation. Keep the API framework working on standard Django ASGI/WSGI deployments.
 
-### Prompt 5 — Streaming and benchmarks
+### Prompt 5 — First-party Rust server and complete Bolt removal
 
-> Implement Phase 5 of DF-024. Add true streaming with backpressure and cancellation, then benchmark HTTPX, Rust through PyO3, and the first-party Rust server against a standard Python ASGI server under identical workloads. Record environment and methodology. Do not invent performance claims.
+> Implement Phase 5 of DF-024 as a first-party Rust HTTP server inside django-fusion using Tokio and Hyper. Implement an ASGI-compliant bridge to Django's configured ASGI application. Remove django-bolt completely: delete its optional extra, bridge modules, Bolt-only imports/exports/settings/registrations, and Bolt-only dependencies. Integrate retained MCP/API features with the Phase 4 first-party API framework or supported framework-native interfaces; remove and document functionality that cannot be retained safely. Remove msgspec/PyJWT only if verified to be Bolt-only. Update tests, docs, lockfiles, CI, and package metadata. Do not add shims or hidden fallbacks. Preserve Django's middleware, auth, sessions, Wagtail, fragments, SSE, streaming, lifespan, disconnect, and shutdown behavior. Keep Python ASGI deployment as fallback. Add conformance, integration, and repository-wide dependency audit tests.
 
-### Prompt 6 — Release readiness
+### Prompt 6 — Streaming and benchmarks
 
-> Complete Phase 6 of DF-024. Validate base, HTTPX, and Rust installation combinations with no django-bolt dependency or integration. Build wheels and sdist; run Python/Rust tests, Ruff, package checks, and a repository-wide scan for active Bolt references. Verify MCP/API functionality retained after the migration. Update docs index, downstream migration guide, and changelog. Do not publish to PyPI, tag, or change the package version without explicit approval.
+> Implement Phase 6 of DF-024. Add true streaming with backpressure and cancellation, then benchmark HTTPX, Rust through PyO3, and the first-party Rust server against a standard Python ASGI server under identical workloads. Record environment and methodology. Do not invent performance claims.
 
-## 20. Definition of done
+### Prompt 7 — Release readiness
 
-- [ ] Existing django-fusion public imports and documented behavior remain compatible.
+> Complete Phase 7 of DF-024. Validate base, HTTPX, and Rust installation combinations with no django-bolt dependency or integration, and verify the API framework works independently of the Rust server. Build wheels and sdist; run Python/Rust tests, Ruff, package checks, and a repository-wide scan for active Bolt references. Verify MCP/API functionality retained after the migration. Update docs index, downstream migration guide, and changelog. Do not publish to PyPI, tag, or change the package version without explicit approval.
+
+## 21. Definition of done
+
+- [ ] Existing django-fusion public imports and documented behavior remain compatible where practical, with explicit migration notes for intentional breaking changes.
 - [ ] Base install and Python ASGI fallback work without the Rust extension.
 - [ ] The Rust server and client are implemented and maintained inside django-fusion; django-bolt is not a runtime dependency.
 - [ ] Rust extension is an isolated optional distribution.
@@ -1200,17 +1283,20 @@ Run one prompt per phase from the django-fusion repository root. Require the age
 - [ ] Retries are safe, bounded, and opt-in.
 - [ ] Streaming is true streaming, not buffered chunk slicing.
 - [ ] SSRF, TLS, redirects, secrets, and body-size controls are tested.
+- [ ] The first-party API framework provides tested routing, typed validation, authentication/permission adapters, serialization, and OpenAPI without django-bolt.
+- [ ] Optional CRUD/ViewSet helpers enforce permissions and expose predictable ORM/query behavior.
+- [ ] The API framework works with standard Django ASGI/WSGI servers independently of the Rust server.
 - [ ] The first-party Rust server implements the required ASGI lifecycle and is tested against the supported matrix.
 - [ ] django-bolt is completely removed from django-fusion package metadata, runtime code, imports, exports, plugin registrations, settings, tests, examples, and CI.
 - [ ] No Bolt compatibility shim, deprecated extra, or hidden fallback remains.
 - [ ] MCP/API capabilities previously coupled to Bolt are either implemented independently or explicitly removed and documented.
 - [ ] msgspec and PyJWT are retained only when verified to be required by non-Bolt functionality.
 - [ ] Downstream migration guidance explains how users replace the former Bolt extra and imports.
-- [ ] Benchmarks are reproducible and contain no fabricated claims.
+- [ ] Benchmarks compare equivalent workloads, include API-framework overhead, and capture a pre-removal Bolt reference where feasible; results are reproducible and contain no fabricated claims.
 - [ ] Docs index, changelog, tests, and package metadata are updated.
 - [ ] No release or publish action occurs without approval.
 
-## 21. References
+## 22. References
 
 - [django-fusion repository](https://github.com/mammhoud/django-fusion)
 - [Current README](https://github.com/mammhoud/django-fusion/blob/generic/README.md)
