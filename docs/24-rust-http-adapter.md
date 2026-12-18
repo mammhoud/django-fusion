@@ -65,7 +65,7 @@ The repository was checked on the generic branch. Relevant observed facts:
 - First-party Django-native API framework: route registration, typed request parsing, validation, authentication and permissions integration, serialization, OpenAPI generation, and optional CRUD/ViewSet abstractions.
 - First-party Rust HTTP/ASGI server owned by django-fusion.
 - First-party Rust outbound HTTP client owned by django-fusion.
-- WebSocket and SSE support only through explicit protocol adapters with conformance tests.
+- WebSocket and SSE support only through explicit protocol adapters with conformance tests. Treat WebSockets as a separately gated capability; do not claim support until ASGI WebSocket conformance and disconnect tests pass.
 - Tests, benchmarks, packaging, documentation, and migration guidance.
 
 ### Excluded from the first release
@@ -926,7 +926,7 @@ The final repository audit must show no active django-bolt dependency or integra
 
 ### 11.5 Required integration tests
 
-Test lifespan, middleware ordering, auth, sessions, CSRF, Wagtail routes/admin, HTMX/Unpoly fragments, SSE, streaming uploads/downloads, disconnects, cancellation, keep-alive, HTTP/2, limits, worker shutdown, and Python ASGI fallback.
+Test lifespan, middleware ordering, auth, sessions, CSRF, Wagtail routes/admin, HTMX/Unpoly fragments, SSE, WebSockets if included in the supported scope, streaming uploads/downloads, disconnects, cancellation, keep-alive, HTTP/2, limits, worker shutdown, and Python ASGI fallback.
 
 ## 12. Settings contract
 
@@ -1230,7 +1230,7 @@ Deliverables:
 
 Exit criteria:
 - Clean installs work with base, HTTPX fallback, and first-party Rust server/client options independently.
-- Legacy Bolt imports produce documented deprecation warnings during the compatibility window.
+- No legacy Bolt import, deprecated extra, or compatibility shim remains inside django-fusion; downstream migration is documented.
 - pytest, Ruff, Rust tests, wheel build, and package checks pass.
 - No PyPI publish or version bump without explicit release approval.
 
