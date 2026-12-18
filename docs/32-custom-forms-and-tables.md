@@ -600,3 +600,8 @@ Designer will generate code against unstable or misleading contracts.
 - Django Forms: https://docs.djangoproject.com/en/6.0/topics/forms/
 - Django form rendering API: https://docs.djangoproject.com/en/6.0/ref/forms/renderers/
 - django-htmx CSRF and partial rendering tips: https://django-htmx.readthedocs.io/en/latest/tips.html
+
+
+## Cross-blueprint governance
+
+This guide is tracked as BP-003, BP-005, BP-006, BP-007, BP-010 and BP-012 in the [central Blueprint Registry](BLUEPRINTS.md). The unified view/action integration contract is described in [DF-033](33-view-architecture-and-viewsets-blueprint.md). Stabilize request/response and field/table contracts before expanding Designer generation.
