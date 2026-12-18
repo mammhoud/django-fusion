@@ -1,134 +1,109 @@
 # Forms & Tables — DF-006
 
-> Source of truth: `src/django_fusion/comp/routes/forms_tables.py`,
-> `QUICKSTART.md`, `tests/test_form_components.py`, `tests/test_form_components_stage2.py`.
->
-> See also: the Python entry points in
-> `src/django_fusion/comp/routes/components.py` (RoutableComponent handling)
-> and `src/django_fusion/comp/routes/fragments.py` (HTMX-aware rendering).
+> This page is the short API map. The canonical implementation and extension
+> guide is [DF-032: Custom Forms, Tables, HTMX & Alpine.js](32-custom-forms-and-tables.md).
+> DF-032 distinguishes verified current behavior from proposed improvements.
 
-## Status
+## Public entry points
 
-`FormMixin`, `TableMixin`, and `FormTableMixin` are supported and shipped
-in this release. The simpler alternative for new code is to use Django's
-standard `forms.Form` / `ModelForm` inside a `RoutableComponent.get_context_data`
-and render through `{% comp "components/form/form.html" %}` from the
-form / table template library (see COMPONENT_CASE_STUDIES' `form/form.html`
-entry, in `docs/COMPONENT_CASE_STUDIES.md`). Both paths are valid; the
-mixins just provide a shortcut for the cascade and helpers below.
+~~~python
+from django_fusion.fragments.forms import FormMixin, FormTableMixin, FormTagGenerator
+from django_fusion.fragments.tables import TableMixin, RowGenerator
+~~~
 
-## Quick start
+The main implementation files are:
 
-If you must use the legacy mixins (existing site):
-see [`QUICKSTART.md`](../QUICKSTART.md). This doc is a **deep reference**,
-not a fast path — use it when you're customizing template-resolution order,
-adding a new attribute, or debugging a missing context variable.
+- Forms: src/django_fusion/fragments/forms/mixins.py
+- Field metadata: src/django_fusion/fragments/forms/tag_generator.py
+- CRUD views: src/django_fusion/fragments/forms/create.py,
+  update.py, and delete.py
+- Native tables: src/django_fusion/fragments/tables/mixins.py
+  and row_generator.py
+- django-tables2 adapter: src/django_fusion/fragments/tables/table.py
+- Form templates: src/django_fusion/templates/components/form/
+- Table component: src/django_fusion/templates/fusion/components/table.html
 
-## `FormMixin`
+## FormMixin
 
-```python
-from django_fusion.fragments.forms import FormMixin
+FormMixin supports:
 
-class CreateUserComponent(RoutableComponent, FormMixin):
-    form_name = "user"
-    form_class = UserForm
-    template_name = "users/create.html"
-```
+- form_name and form_class;
+- ModelForm generation from a model when form_class is omitted;
+- form_layout and form_field_kwargs metadata;
+- FormTagGenerator field metadata and layout groups;
+- FormTableMixin for combined form and table context.
 
-### Attributes
+Current caveats:
 
-| Attribute | Type | Purpose |
-|-----------|------|---------|
-| `form_name` | `str` | Lookup key for the form template (`components/form/<name>.html` etc.) |
-| `form_class` | `type[forms.Form]` | Form class to instantiate (`None` → `get_form_class()` resolves) |
-| `form_kwargs` | `dict` | Static kwargs forwarded to `Form(*form_kwargs, **dynamic)` |
+- get_form_kwargs() currently returns the configured form_kwargs mapping; it
+  does not bind request.POST or request.FILES by itself.
+- get_form_context_data() currently creates separate form instances for the
+  generator and returned form context. Do not assume those are the same bound
+  instance.
+- The canonical form template currently iterates over form directly; layout
+  metadata is not automatically proof that the template applies form_layout.
+- Use Django's standard FormView / CreateView / UpdateView lifecycle or provide
+  an explicit request-binding and validation lifecycle in custom components.
 
-### Methods
+## TableMixin
 
-| Method | Returns | Default |
-|--------|---------|---------|
-| `get_form_name()` | `str` | `self.form_name` |
-| `get_form_template_names()` | `list[str]` | Lookup cascade (site → assets → generic → library) |
-| `get_form_class()` | `type[Form]` | `self.form_class` |
-| `get_form_kwargs()` | `dict` | `{"data": request.POST/None, "files": request.FILES/None, **form_kwargs}` |
-| `get_form()` | `Form` | Instantiated form |
-| `get_form_context_data()` | `dict` | `{"form": self.get_form()}` plus extra overrides |
+TableMixin supports:
 
-## `TableMixin`
+- table_name, table_headers, table_data;
+- table_columns, table_exclude, table_formatters;
+- RowGenerator conversion from QuerySets, model instances and dictionaries;
+- get_table_data(), get_table_headers(), and get_table_context_data().
 
-```python
-from django_fusion.fragments.tables import TableMixin
+Current caveats:
 
-class UserListComponent(RoutableComponent, TableMixin):
-    model = User
-    table_name = "users"
-    template_name = "users/list.html"
+- paginate_by currently contributes pagination metadata; it does not itself
+  slice the QuerySet before RowGenerator materializes rows.
+- Table context generation can request data more than once. Large QuerySets
+  need database-level pagination and one-pass context construction.
+- Native TableMixin does not provide complete built-in sorting/filtering.
 
-    def get_queryset(self):
-        return User.objects.active().order_by("username")
-```
+## django-tables2
 
-### Attributes
+django-tables2 is optional and is installed with:
 
-| Attribute | Type | Purpose |
-|-----------|------|---------|
-| `table_name` | `str` | Lookup key for the table template |
-| `table_headers` | `list[dict]` | Column definitions (`{"label, key, sortable?, sort_attr?, css_class?}"`) |
-| `table_data` | `list` | Pre-computed rows |
-| `default_headers_from_model` | `bool` | When `True`, fill `table_headers` from `model._meta.fields` |
+~~~bash
+pip install "django-fusion[tables]"
+~~~
 
-### Methods
+The django-tables2 adapter is separate from native TableMixin. Its module imports
+django-tables2 directly, so optional-import behavior must be verified before
+importing that adapter in a base installation.
 
-| Method | Returns | Default |
-|--------|---------|---------|
-| `get_table_name()` | `str` | `self.table_name` |
-| `get_table_template_names()` | `list[str]` | Site → assets → generic → library cascade |
-| `get_table_headers()` | `list[dict]` | `self.table_headers` or auto-from-model |
-| `get_table_data()` | `list` | `list(self.get_queryset())` or `self.table_data` |
-| `get_table_context_data()` | `dict` | Merged dict for the template |
+## Templates and component rendering
 
-## `FormTableMixin`
+The current FormMixin template lookup is:
 
-Combines `FormMixin` + `TableMixin` and adds the merged context method.
+1. components/form/<form_name>.html
+2. components/form/form.html
 
-| Method | Returns | Notes |
-|--------|---------|-------|
-| `get_form_table_context_data()` | `dict` | Union of `get_form_context_data()` and `get_table_context_data()`. Always call this in `get_context_data(**kwargs)` |
+The current TableMixin lookup is:
 
-## Template resolution cascade (for `form_name = "user"`)
+1. plugins/tables/<table_name>.html
+2. components/table.html
 
-```text
-1. <site>/templates/components/form/user.html       ← site override
-2. assets/templates/components/form/user.html        ← shared assets
-3. django_fusion/comp/templates/.../user-form.html   ← generic
-4. django_fusion/comp/routes/templates/routable_components/forms/form.html   ← library
-```
+These are the exact lists returned by the current mixin methods. Actual
+resolution still depends on the consuming project's Django template loaders
+and registered include paths.
 
-`get_*_template_names()` returns this list verbatim; the first matching
-path is used.
+The component renderer also provides
+templates/fusion/components/table.html, with explicit-row, CRUD-shell, and
+optional django-tables2 rendering branches. Do not confuse this component
+template with the routable-component table template.
 
-## Cross-cutting methods
+## Security and performance
 
-`FormTableMixin.get_form_table_context_data()` de-duplicates keys
-(`form` and `table*`) when merging, preferring keys from
-`get_table_context_data()` on conflict.
+- Keep validation and authorization on the server.
+- Keep CSRF protection enabled for every unsafe request.
+- Escape user-controlled table cell content. Trusted HTML must be explicit.
+- Use select_related() and prefetch_related() for relation columns.
+- Apply filters, ordering allowlists, and pagination before row materialization.
+- Keep Wagtail-specific form block templates behind the Wagtail integration.
 
-## Anti-patterns
-
-1. **Stack FormMixin on top of CreateModelView** — pick one. Both supply
-   `form_class`; the latter takes precedence in practice (last MRO wins)
-   and the duplicate form machinery breaks silently.
-2. **Use the mixins for non-routed components.** They assume
-   `template_name` + `request` are wired up. For a quick render-from-Python
-   use `TemplateRenderer.render_component("form/form.html", {...})`
-   (see COMPONENT_CASE_STUDIES.md) instead.
-3. **Override `get_form_class` *and* `form_class`.** Pick one path;
-   both work but the call site is harder to grep.
-
-## Tests guarding this surface
-
-- `tests/test_form_components.py` — basic FormMixin + TableMixin contract
-- `tests/test_form_components_stage2.py` — template cascade behaviour
-- `tests/test_viewsets.py` — interaction with ModelViewset
-
-If a behaviour breaks, one of these tests will fail.
+See [DF-032](32-custom-forms-and-tables.md) for complete form lifecycle,
+HTMX/Alpine attributes, widget customization, table styling, plugins, workflow
+nodes, Designer scaffolding, audit findings, and the implementation/test plan.
