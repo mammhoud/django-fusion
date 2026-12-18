@@ -792,3 +792,167 @@ A plan being present in Git is not implementation evidence. Update statuses only
 - [DF-032 Custom Forms and Tables](32-custom-forms-and-tables.md)
 - [DF-033 View Architecture and Viewsets](33-view-architecture-and-viewsets-blueprint.md)
 - [DF-019 OpenAPI and Filtering](19-openapi-and-filtering.md)
+
+
+## 26. Consolidated session execution plan
+
+This section is the single ordered execution sequence for the work discussed across the latest session messages. It merges the adapter architecture, the HTTP client/server plan, first-party API replacement, complete django-bolt removal, view/action contracts, forms/tables, HTMX/Alpine workflows, graph/ERD work, performance validation and release tasks. It is intentionally more specific than the blueprint register. Existing task IDs in Section 16 remain the implementation backlog; this sequence groups them into reviewable delivery gates.
+
+### 26.1 Non-negotiable architecture boundaries
+
+1. **Django is the application runtime and source of truth.** Keep URL resolution, middleware, sessions, authentication, CSRF, permissions, ORM, transactions, Wagtail integration and business logic in Python/Django.
+2. **The API framework is first-party and Django-native.** It must run without Rust and without django-bolt.
+3. **Inbound and outbound HTTP are separate products.** The Rust ASGI server handles inbound socket/ASGI transport. The Python HTTP client facade handles outbound requests. Their lifecycles, contracts and benchmarks remain independent.
+4. **Adapters are boundaries, not a universal view abstraction.** UI Viewsets, API resource Viewsets, Wagtail SnippetViewSet integration, request/response conversion, form/table rendering, HTTPX and Rust transports remain distinct adapter families.
+5. **Shared metadata is declarative.** ViewSpec, ActionSpec, AdapterSpec and capability metadata may be shared, but Django URL patterns remain the dispatch authority. Graphs are projections, not a second router.
+6. **No Bolt compatibility layer.** Once first-party API parity is demonstrated, remove django-bolt completely from this repository. Do not retain a shim, alias or hidden optional dependency.
+7. **Rust remains optional.** A core Django installation and a standard Python ASGI deployment must continue to work without native wheels.
+
+### 26.2 Delivery sequence and task gates
+
+| Gate | Tasks | Priority | Required output | Exit criteria |
+|---|---|---|---|---|
+| G0: Repository truth | T00–T02 | P0 | AGENTS review; source/public API inventory; Bolt/dependency/import/export/CI/lockfile map; test and package baseline | Every affected symbol and dependency has an owner; no implementation assumptions remain unverified |
+| G1: Contracts first | T03–T06 | P0 | ViewSpec, ActionSpec, AdapterSpec, request/response types, capability rules, sync/async and error contracts | Contract tests pass; UI/API/Wagtail adapters remain separate; existing Django routes still dispatch |
+| G2: Django-native core | T07–T10 | P0 | Django request/response adapters; Django-only import boundary; optional-extra matrix; first-party API router and typed validation | Clean base install works; API works without Rust and Bolt; auth/CSRF/object permissions are server enforced |
+| G3: API parity and Bolt retirement | T11–T13 | P0 | Auth/permission adapters, serialization, structured errors, OpenAPI, pagination/filtering/CRUD helpers; complete Bolt deletion | First-party API parity matrix passes; no django-bolt package, import, setting, export, hook, test, CI or lockfile reference remains |
+| G4: UI I/O and interaction | T14–T17 | P0/P1 | Forms, formsets, upload rules, custom tables, django-tables2 optional adapter, HTMX fragments, Alpine local state, safe HTML attributes | Full-page/fragment parity; CSRF and permissions tests; bounded DB pagination; no client-side authorization assumptions |
+| G5: Plugins and workflows | T18–T20 | P1 | Stable Pluggy hook signatures; registered action/workflow nodes; DAG validation, transactions, idempotency, tracing and failure semantics | Deterministic execution; cycle/unknown-node rejection; side effects and retries are safe and tested |
+| G6: Graph, ERD and Designer | T21–T22 | P2 | Mermaid/DOT/JSON exports, conceptual ERD, read-only explorer and reviewable Designer drafts | Graph references/cycles validate; no graph persistence or silent project-file writes |
+| G7: Outbound HTTP client | T23–T24 | P0/P1 | Requests-inspired Python facade; HTTPX backend; optional reqwest/Tokio/PyO3 backend | Shared contract suite passes for HTTPX and Rust; lifecycle, timeout, TLS, body limits and streaming are tested; HTTPX fallback works |
+| G8: Inbound Rust ASGI | T25 | P2 | Optional Hyper/Tokio server driving Django ASGI application | ASGI conformance, disconnect/cancellation, backpressure, upload/streaming, bounded concurrency and graceful shutdown pass |
+| G9: Performance and release | T26 plus release checklist | P0/P1 | Matched benchmark reports, support matrix, migration/upgrade notes, wheel/sdist and CI release gates | Reproducible measurements; clean installs; docs describe shipped behavior; blueprint status updated only with evidence |
+
+The task IDs are planning identifiers. Before implementation, reconcile them against the current T00–T26 definitions in Section 16 and keep one canonical definition per task. Do not create duplicate tickets for the same work package.
+
+### 26.3 Detailed workstream checklists
+
+#### A. Audit and dependency cleanup preparation
+- Read repository and parent-workspace instructions where applicable.
+- Inventory routes, function views, CBVs, UI Viewsets, API Viewsets, Wagtail adapters, components, fragments, forms, tables, plugins, actions and public imports.
+- Search all source, tests, docs, examples, workflows, packaging files and lockfiles for django-bolt identifiers and Bolt-specific assumptions.
+- Classify each dependency as core, optional, Bolt-only, or independently used. Remove a dependency only after checking every consumer.
+- Record baseline tests, clean-install behavior, package metadata, import times and representative endpoint benchmarks.
+- Produce a compatibility matrix for supported Django/Python/Wagtail versions and optional extras.
+
+#### B. Adapter and request/response contracts
+- Define immutable, serializable metadata for views, actions, adapters and capabilities.
+- Keep handlers as registered Python callables; reject arbitrary import strings and executable metadata.
+- Define normalized request context fields and body/upload limits without eagerly reading streams.
+- Define response variants for HTML, fragments, JSON, redirects, validation/permission errors, files, streaming and SSE.
+- Define header/status validation, cancellation, disconnect propagation, iterator cleanup and sync/async boundaries.
+- Keep request/response adapters as conversion boundaries. They do not own routing, authentication policy, ORM or business logic.
+- Register adapters through the existing catalog/registry/Pluggy system only after hook signatures and lifecycle semantics are stable.
+
+#### C. First-party API framework and complete Bolt removal
+- Implement router/decorator registration, typed path/query/header/body parsing and normalized validation errors.
+- Add Django authentication, global and object-level permission adapters; never infer permission from schema metadata.
+- Add serializers, response negotiation, exception mapping, OpenAPI generation and documented API ViewSet/CRUD helpers.
+- Align pagination, filters, search and ordering with the shared allowlisted query contract.
+- Prove API behavior with contract tests before removing Bolt integration.
+- Remove Bolt bridge modules, imports, exports, settings, extras, hooks, startup code, test fixtures, CI jobs, documentation and lock entries.
+- Update migration notes for consumers who previously enabled the Bolt integration. The migration note is documentation only, not a runtime compatibility shim.
+- Verify zero remaining Bolt references in package code and metadata, and prove installation without django-bolt.
+
+#### D. Forms, tables and browser workflows
+- Use Django Forms/ModelForms as the validation and normalization authority.
+- Specify bound/unbound state, prefixes, initial values, formsets, file uploads, error rendering and idempotent submission.
+- Implement native table/column renderers first; keep django-tables2 optional.
+- Validate sort/filter/page fields against allowlists and paginate QuerySets in the database.
+- Define accessible, escaped, structured native HTML, ARIA, HTMX, Alpine and stable data attributes.
+- Keep HTMX responsible for server requests/fragments and Alpine responsible for local presentation state.
+- Preserve non-JavaScript form submission where practical; enforce CSRF and authorization on the server.
+- Test fragment swaps, lifecycle cleanup, duplicate listeners, malicious attributes, invalid ordering, large datasets and N+1 behavior.
+
+#### E. Plugins, actions and workflows
+- Extend the existing plugin system rather than introducing another registry.
+- Version hook contracts and specify ordering, sync/async behavior, errors and compatibility.
+- Model workflow steps as registered typed nodes with explicit input/output schemas.
+- Validate duplicate IDs, missing dependencies, cycles, limits and deterministic ordering before execution.
+- Define transaction boundaries, after-commit side effects, idempotency keys, retries, compensation and trace events.
+- Never eval/exec user content, import arbitrary modules or silently retry non-idempotent side effects.
+
+#### F. Graph, ERD and Designer
+- Build a read-only graph projection from registered metadata.
+- Export Mermaid, DOT and JSON with stable IDs and validated edges.
+- Generate a conceptual ERD from metadata without adding persistence models solely for visualization.
+- Protect any explorer endpoint and avoid exposing secrets or internal callable details.
+- Let Designer generate reviewable draft files/configuration only; require explicit human review before applying changes.
+
+#### G. Outbound client and Rust backends
+- Define a deliberately limited Requests-inspired Client API; do not promise full Requests compatibility.
+- Implement HTTPX first as the portable reference backend with explicit lifecycle, pooling, timeouts, TLS verification, redirect policy, bounded responses and streaming cleanup.
+- Implement reqwest/Tokio/PyO3 as an optional backend against the same contract tests.
+- Preserve HTTPX fallback when native wheels are unavailable or unsupported.
+- Do not retry unsafe requests automatically. Make retry policy explicit and idempotency-aware.
+- Test sync/async behavior, context managers, connection reuse, cancellation, errors and platform packaging.
+
+#### H. Inbound Rust ASGI server
+- Implement a separate optional Hyper/Tokio server that invokes the Django ASGI application.
+- Keep Django middleware, authentication, sessions, CSRF, ORM and application lifecycle in Python.
+- Validate ASGI scope/event behavior, HTTP protocol semantics, body limits, uploads, streaming, disconnects, cancellation, backpressure, concurrency and graceful shutdown.
+- Advertise HTTP/1.1 or HTTP/2 only after protocol conformance tests pass.
+- Gate WebSockets as a separate milestone after HTTP ASGI conformance; do not make them a prerequisite for the first server release.
+- Preserve standard Python ASGI server deployment as the fallback.
+
+#### I. Benchmarks, packaging and release
+- Benchmark HTTPX vs Rust client independently from Python ASGI vs Rust ASGI.
+- Also measure adapter conversion overhead and end-to-end Django endpoint behavior separately.
+- Match commit, hardware, OS, Python/Django versions, database, worker count, concurrency, payloads and warm-up.
+- Report p50/p95/p99, throughput, errors, CPU, RSS, query count/time, response bytes, connection reuse, startup/import cost and streaming/cancellation results.
+- Retain raw data and scripts. Do not combine overlapping percentage estimates.
+- Build and inspect wheel/sdist; test core-only installation and each supported optional extra independently.
+- Update README, API reference, examples, support matrix, changelog and consumer migration guide.
+- Do not publish or tag a release unless separately requested.
+
+### 26.4 Integrated dependency graph
+
+~~~mermaid
+flowchart TD
+  A[Repository audit and baselines] --> B[Shared metadata and adapter contracts]
+  B --> C[Django request/response boundaries]
+  B --> D[First-party API framework]
+  C --> D
+  D --> E[API parity and security gate]
+  E --> F[Remove django-bolt completely]
+  B --> G[Forms, tables and UI adapters]
+  G --> H[HTMX and Alpine interaction contracts]
+  H --> I[Actions and workflows]
+  D --> I
+  I --> J[Graph exports, ERD and Designer]
+  C --> K[HTTPX client facade and backend]
+  K --> L[Optional Rust reqwest client]
+  C --> M[Optional Rust Hyper/Tokio ASGI server]
+  E --> M
+  F --> N[Streaming and protocol hardening]
+  L --> O[Matched benchmarks]
+  M --> O
+  G --> O
+  J --> P[Documentation and release]
+  N --> O
+  O --> P
+~~~
+
+### 26.5 Cross-workstream acceptance checklist
+
+- [ ] Existing documented public imports and route behavior are preserved or migrated with explicit release notes.
+- [ ] UI Viewsets, API Viewsets and Wagtail SnippetViewSet adapters remain distinct.
+- [ ] Django URL resolver remains the only route dispatch authority.
+- [ ] API framework passes without Rust and without django-bolt.
+- [ ] django-bolt is absent from runtime code, extras, lockfiles, exports, tests and CI.
+- [ ] Core Django install works without optional integrations.
+- [ ] Forms, tables, fragments and API actions enforce server-side CSRF/auth/permissions.
+- [ ] Querysets are bounded and pagination occurs in the database.
+- [ ] Workflow execution is deterministic, bounded, traceable and idempotency-aware.
+- [ ] Graphs are read-only projections and Designer output is reviewable.
+- [ ] HTTPX and Rust client pass the same supported contract suite.
+- [ ] Python ASGI remains supported when the Rust server is not installed.
+- [ ] Rust ASGI passes protocol, cancellation, streaming and shutdown conformance.
+- [ ] Performance reports include reproducible raw data and do not present hypotheses as measurements.
+- [ ] Wheel, sdist, clean installs, optional extras, docs and migration notes are verified before release.
+
+### 26.6 Scope ownership and status
+
+DF-034 is the master integration sequence. DF-024 remains the detailed HTTP client/server and django-bolt removal workstream; DF-033 remains the view/action architecture design; DF-025 remains the HTMX/Alpine/workflow and component graph design; DF-032 remains the detailed forms/tables implementation guide. Update those specialist documents when a contract changes, but keep the cross-workstream order and acceptance gates here and in `BLUEPRINTS.md`.
+
+Blueprint statuses must reflect code and CI evidence, not planning completion. The current state remains a documentation blueprint until implementation tasks are actually merged and verified.
