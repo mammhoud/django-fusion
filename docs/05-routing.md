@@ -228,3 +228,8 @@ flowchart LR
 - [DF-006 Forms & tables](06-forms-and-tables.md) — patterns for in-page CRUD
 - [DF-015 Viewflow mapping](15-viewflow-mapping.md) — how this compares to
   django-material's `Site`/`Application`/`menu_path`
+
+
+## Blueprint links
+
+The future-state integration of function views, Django CBVs, components, UI Viewsets, ModelViewsets, API viewsets and custom handlers is planned in [DF-033](33-view-architecture-and-viewsets-blueprint.md). Track dependencies and delivery order in the [Blueprint Registry](BLUEPRINTS.md). This does not change the current routing API by itself.
