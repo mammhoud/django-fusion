@@ -19,7 +19,7 @@ They must remain separate adapters. An incoming Django HttpRequest is not the sa
 
 ### Recommended decision
 
-- Deprecate the django-bolt bridge and remove it from the recommended architecture. Keep any existing public API temporarily as a compatibility shim with a deprecation warning, then remove it in a separately announced breaking release.
+- Remove django-bolt completely from django-fusion. This includes its optional dependency extra, bridge modules, imports, exports, settings, plugin registrations, runtime hooks, documentation, tests, and CI references. Do not retain a compatibility shim or runtime dependency inside django-fusion. If downstream projects need a transition period, document their migration separately; the django-fusion package itself must become Bolt-free.
 - Build the inbound Rust HTTP/ASGI server as a first-party django-fusion component.
 - Build the outbound client as a first-party Rust component using reqwest and Tokio, exposed through the django-fusion package.
 - Keep Django's HttpRequest, HttpResponse, middleware, authentication, sessions, uploads, ORM, and Wagtail lifecycle in Python.
@@ -35,7 +35,7 @@ The repository was checked on the generic branch. Relevant observed facts:
 - Python requirement: >=3.11.
 - Package version observed: 2.0.2.
 - Build backend: setuptools.
-- The current package metadata contains a legacy `bolt` extra declaring django-bolt, msgspec, and PyJWT. DF-024 deprecates that extra; its removal must be coordinated with the compatibility window and any MCP/API modules that currently rely on it.
+- The current package metadata contains a legacy `bolt` extra declaring django-bolt, msgspec, and PyJWT. DF-024 requires removing this extra and auditing each dependency independently. Keep msgspec or PyJWT only if non-Bolt code demonstrably requires it; do not remove shared dependencies blindly.
 - Canonical source is under src/django_fusion/.
 - Tests are self-contained under tests/.
 - Documentation uses stable DF-0NN identifiers.
@@ -843,14 +843,23 @@ The server must:
 
 Expose a framework-owned server entry point, for example `django-fusion serve` or `python -m django_fusion.server`. Confirm the project's existing management-command conventions before choosing the final public command. Configuration should be typed and documented, with host, port, worker count, TLS, limits, and graceful-shutdown settings.
 
-### 10.4 Compatibility and deprecation
+### 10.4 Complete django-bolt removal
 
-- Mark `django-fusion[bolt]`, `django_fusion.plugins.apis.bolt`, and Bolt-specific exports deprecated.
-- Emit `DeprecationWarning` at the old integration entry points, not on every normal import if that would create noisy warnings.
-- Do not add new features to the Bolt bridge.
-- Preserve a compatibility window where practical; remove the old extra and bridge only in a planned breaking release.
-- Document the migration to the first-party server.
-- Do not add django-bolt as a dependency of the new server or client.
+Remove django-bolt from django-fusion rather than maintaining a deprecated integration. The target state is a clean package with no Bolt runtime, install-time, import-time, or documentation dependency.
+
+Removal scope:
+
+- Delete the `bolt` optional dependency extra and all direct django-bolt dependency declarations.
+- Remove `django_fusion.plugins.apis.bolt` and any Bolt-only modules, adapters, registration code, settings, exports, and compatibility aliases.
+- Search the full repository for `django_bolt`, `django-bolt`, `plugins.apis.bolt`, `bolt` extra references, and Bolt-specific symbols. Review every match rather than blindly deleting generic uses of the word “bolt”.
+- Audit MCP/API modules that currently import Bolt. Replace required functionality with django-fusion-owned implementations or supported framework-native interfaces; otherwise remove the feature cleanly and document the scope change.
+- Re-evaluate `msgspec` and `PyJWT` independently. Remove them if they are only used by Bolt; retain them only when another supported feature requires them, with direct tests and explicit dependency declarations.
+- Remove obsolete Bolt tests and replace them with tests for the new first-party implementation. Keep regression tests for functionality that must survive the migration.
+- Update README, docs index, installation instructions, examples, changelog, dependency groups, CI workflows, and lockfiles.
+- Do not add a shim, warning-only module, optional extra, or hidden fallback that continues to load django-bolt.
+- Document downstream migration steps for applications that previously installed the Bolt extra or imported its modules. This is migration guidance, not a compatibility layer inside django-fusion.
+
+The final repository audit must show no active django-bolt dependency or integration reference in package code, metadata, tests, examples, or CI. Historical migration notes may mention the old integration explicitly.
 
 ### 10.5 Required integration tests
 
@@ -1044,18 +1053,21 @@ Build wheels for supported Python/platform combinations. Start with Linux x86_64
 
 Each phase should be a separate reviewable pull request. Do not combine the server integration, outbound client, and packaging changes into one large change.
 
-### Phase 0 — Repository audit and design freeze
+### Phase 0 — Repository audit and Bolt removal plan
 
 Deliverables:
-- Inspect legacy Bolt integration, plugin loading, MCP dependencies, and all references to the bolt extra.
+- Inventory every django-bolt dependency, import, module, export, setting, plugin registration, test, example, documentation entry, CI reference, and lockfile entry.
+- Trace MCP/API functionality that currently depends on Bolt and decide whether to replace it with first-party django-fusion code or remove it.
+- Determine whether msgspec and PyJWT are used outside Bolt; retain or remove each based on verified usage.
 - Confirm supported Python/Django matrix and configuration conventions.
 - Confirm extension distribution and wheel strategy.
-- Add DF-024 to docs/INDEX.md.
+- Add DF-024 to docs/INDEX.md and define the complete Bolt-free target state.
 - Agree on API and security defaults.
 
 Exit criteria:
-- Architecture approved without source changes.
-- Existing tests and package build are green.
+- A file-by-file removal and replacement plan is approved.
+- Existing tests and package build are green before changes begin.
+- No assumptions are made about shared dependencies until their imports and tests are audited.
 
 ### Phase 1 — Python contract and HTTPX baseline
 
@@ -1098,17 +1110,21 @@ Exit criteria:
 - Shared contract tests pass against HTTPX and Rust.
 - Security tests cover SSRF-sensitive URL handling and header leakage.
 
-### Phase 4 — First-party Rust HTTP/ASGI server
+### Phase 4 — First-party Rust HTTP/ASGI server and Bolt removal
 
 Deliverables:
-- Audit and update existing plugins/apis integration.
-- Document the native django-fusion server setup and supported ASGI behavior.
-- Add a migration note for existing Bolt users.
+- Implement the first-party server and ASGI bridge without django-bolt.
+- Replace or remove all MCP/API functionality coupled to Bolt, based on the Phase 0 dependency audit.
+- Delete the Bolt bridge, optional extra, Bolt-only imports/exports/settings/registrations, and obsolete tests.
+- Remove Bolt-only dependencies and update package metadata, dependency groups, lockfiles, CI, docs index, README, and examples.
+- Document downstream migration from `django-fusion[bolt]` and `django_fusion.plugins.apis.bolt` to supported django-fusion APIs or framework-native alternatives.
 - Add middleware, auth, Wagtail, fragment, SSE, streaming, and shutdown tests.
 - Keep standard ASGI deployment as fallback.
 
 Exit criteria:
-- No duplicate server implementation.
+- django-fusion has no django-bolt runtime or install-time dependency and no active Bolt integration code.
+- All retained MCP/API features work without Bolt, or removed features are explicitly documented.
+- Repository-wide dependency and reference audit is clean apart from intentional historical migration documentation.
 - No regression in supported Django/Wagtail behavior.
 
 ### Phase 5 — Streaming and performance
@@ -1143,13 +1159,13 @@ Exit criteria:
 
 Run one prompt per phase from the django-fusion repository root. Require the agent to inspect current source before editing.
 
-### Prompt 0 — Audit
+### Prompt 0 — Audit and removal map
 
-> Inspect AGENTS.md, PROMPTS.md, pyproject.toml, the current plugins/apis/ legacy Bolt integration, config conventions, and tests. Produce a file-level implementation plan for DF-024. Do not edit files. Identify compatibility risks and confirm the separate Maturin crate strategy.
+> Inspect AGENTS.md, PROMPTS.md, pyproject.toml, the complete django-bolt integration, MCP/API dependencies, plugin loading, config conventions, lockfiles, CI, docs, and tests. Produce a file-level plan to remove django-bolt completely from django-fusion. Identify which MCP/API capabilities must be rewritten using first-party code and which can be removed. Verify whether msgspec and PyJWT are used outside Bolt. Do not edit files. Also confirm the separate Maturin crate strategy.
 
 ### Prompt 1 — Python contract
 
-> Implement Phase 1 of DF-024 only. Add the optional HTTP client facade, typed config, exceptions, HTTPX backend, and bounded Django request/response adapters. Preserve import safety and current setuptools packaging. Add focused tests and Python docstrings. Do not add Rust code or change the legacy Bolt integration.
+> Implement Phase 1 of DF-024 only. Add the optional HTTP client facade, typed config, exceptions, HTTPX backend, and bounded Django request/response adapters. Preserve import safety and current setuptools packaging. Add focused tests and Python docstrings. Do not add Rust code. Do not introduce any django-bolt dependency or integration.
 
 ### Prompt 2 — Rust extension
 
@@ -1159,9 +1175,9 @@ Run one prompt per phase from the django-fusion repository root. Require the age
 
 > Implement Phase 3 of DF-024. Make the Rust backend satisfy the same contract as HTTPX. Add SSRF controls, URL validation, size limits, safe redirect defaults, typed errors, cancellation tests, and opt-in idempotent retries. Do not retry POST without an idempotency policy.
 
-### Prompt 4 — First-party Rust server
+### Prompt 4 — First-party Rust server and complete Bolt removal
 
-> Implement Phase 4 of DF-024 as a first-party Rust HTTP server inside django-fusion using Tokio and Hyper. Implement an ASGI-compliant bridge to Django's configured ASGI application. Do not depend on django-bolt or delegate transport to it. Preserve Django's middleware, auth, sessions, Wagtail, fragments, SSE, streaming, lifespan, disconnect, and shutdown behavior. Keep Python ASGI deployment as fallback. Add conformance and integration tests.
+> Implement Phase 4 of DF-024 as a first-party Rust HTTP server inside django-fusion using Tokio and Hyper. Implement an ASGI-compliant bridge to Django's configured ASGI application. Remove django-bolt completely: delete its optional extra, bridge modules, Bolt-only imports/exports/settings/registrations, and Bolt-only dependencies. Audit MCP/API modules and rewrite required capabilities using first-party django-fusion code or supported framework-native interfaces; remove and document functionality that cannot be retained safely. Remove msgspec/PyJWT only if verified to be Bolt-only. Update tests, docs, lockfiles, CI, and package metadata. Do not add shims or hidden fallbacks. Preserve Django's middleware, auth, sessions, Wagtail, fragments, SSE, streaming, lifespan, disconnect, and shutdown behavior. Keep Python ASGI deployment as fallback. Add conformance, integration, and repository-wide dependency audit tests.
 
 ### Prompt 5 — Streaming and benchmarks
 
@@ -1169,7 +1185,7 @@ Run one prompt per phase from the django-fusion repository root. Require the age
 
 ### Prompt 6 — Release readiness
 
-> Complete Phase 6 of DF-024. Validate base, HTTPX, Rust, and Bolt installation combinations; build wheels and sdist; run Python/Rust tests, Ruff, and package checks; update docs index and changelog. Do not publish to PyPI, tag, or change the package version without explicit approval.
+> Complete Phase 6 of DF-024. Validate base, HTTPX, and Rust installation combinations with no django-bolt dependency or integration. Build wheels and sdist; run Python/Rust tests, Ruff, package checks, and a repository-wide scan for active Bolt references. Verify MCP/API functionality retained after the migration. Update docs index, downstream migration guide, and changelog. Do not publish to PyPI, tag, or change the package version without explicit approval.
 
 ## 20. Definition of done
 
@@ -1185,8 +1201,11 @@ Run one prompt per phase from the django-fusion repository root. Require the age
 - [ ] Streaming is true streaming, not buffered chunk slicing.
 - [ ] SSRF, TLS, redirects, secrets, and body-size controls are tested.
 - [ ] The first-party Rust server implements the required ASGI lifecycle and is tested against the supported matrix.
-- [ ] The legacy Bolt extra and bridge have a documented deprecation path, including MCP/API dependency migration.
-- [ ] Legacy django-bolt integration is deprecated, receives no new features, and is not a dependency of the new implementation.
+- [ ] django-bolt is completely removed from django-fusion package metadata, runtime code, imports, exports, plugin registrations, settings, tests, examples, and CI.
+- [ ] No Bolt compatibility shim, deprecated extra, or hidden fallback remains.
+- [ ] MCP/API capabilities previously coupled to Bolt are either implemented independently or explicitly removed and documented.
+- [ ] msgspec and PyJWT are retained only when verified to be required by non-Bolt functionality.
+- [ ] Downstream migration guidance explains how users replace the former Bolt extra and imports.
 - [ ] Benchmarks are reproducible and contain no fabricated claims.
 - [ ] Docs index, changelog, tests, and package metadata are updated.
 - [ ] No release or publish action occurs without approval.
