@@ -894,3 +894,8 @@ team has dedicated owners, reliable CI, and frozen interface contracts.
 Do not start the broad view migration or remove runtime dependencies before the
 inventory, baseline tests, and dependency graph are reviewed. The audit is the
 evidence that makes the schedule credible.
+
+
+## Cross-blueprint governance
+
+This document is tracked as BP-002, BP-004, BP-006, BP-009, BP-011 and BP-012 in the [central Blueprint Registry](BLUEPRINTS.md). The wider view/viewset/action adapter architecture is in [DF-033](33-view-architecture-and-viewsets-blueprint.md). Implement the shared view/action contract before the workflow runner or graph explorer.
