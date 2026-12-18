@@ -473,6 +473,11 @@ dependencies = [
 ]
 ```
 
+The prior DF-024 decision remains binding: remove `django-bolt`, its `bolt` extra,
+its adapter package/imports, and its related shims completely. Do not preserve a
+compatibility shim or reintroduce Bolt as an optional extra. Rebuild the first-party
+API surface independently, as documented in DF-024.
+
 Every other third-party dependency moves to a named extra, or is removed /
 replaced with Python standard library and Django APIs where appropriate.
 
