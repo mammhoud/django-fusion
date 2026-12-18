@@ -40,7 +40,7 @@ Ordering rules:
 | 10 | BP-010 | Designer and custom view generation | P2 | BP-001, BP-003, BP-005 | Designer exists; expand later |
 | 11 | BP-011 | Django-only core and optional integration isolation | P0 | BP-001, BP-005 | Planned in DF-025 |
 | 12 | BP-012 | Performance baselines and optimization reports | P1 | BP-001..BP-008 | Targets only; measurements pending |
-| 13 | BP-013 | Rust HTTP/ASGI and client adapters | P3 | BP-001, BP-004, BP-012 | Planned in DF-024 |
+| 13 | BP-013 | Rust HTTP/ASGI runtime and outbound client | P2 | BP-004, BP-012, BP-014 | Planned in DF-024 |\n| 14 | BP-014 | Django request/response, API and transport adapter contracts | P0 | BP-001, BP-004, BP-005, BP-011 | Planned in DF-034 |
 
 ## 3. Existing documents and links
 
@@ -56,7 +56,7 @@ Ordering rules:
 | [DF-030 Page/layout asset selection](30-assets-page-layout-selection.md) | Asset selection plan | View/layout asset policy |
 | [DF-031 Workspace presets](31-workspace-presets.md) | Workspace configuration plan | Project-level presets |
 | [DF-032 Custom Forms and Tables](32-custom-forms-and-tables.md) | Forms/tables blueprint | BP-003, BP-005, BP-006, BP-007, BP-010, BP-012 |
-| [DF-033 View Architecture](33-view-architecture-and-viewsets-blueprint.md) | Master view architecture blueprint | BP-001 and cross-cutting design |
+| [DF-033 View Architecture](33-view-architecture-and-viewsets-blueprint.md) | Master view architecture blueprint | BP-001 and cross-cutting design |\n| [DF-034 Adapter Integration](34-adapter-integration-and-execution-plan.md) | Django request/response, API, HTTPX and Rust adapter contracts and execution backlog | BP-005, BP-008, BP-011, BP-013, BP-014 |
 
 ## 4. Delivery waves
 
@@ -134,7 +134,7 @@ flowchart TD
  BP003 --> BP012
  BP007 --> BP012
  BP008 --> BP012
- BP012 --> BP013[BP-013 Rust Adapters]
+ BP004 --> BP014[BP-014 Adapter Contracts]\n BP005 --> BP014\n BP011 --> BP014\n BP014 --> BP013[BP-013 Rust Runtime]
 ~~~
 
 ## 6. Definition of done
