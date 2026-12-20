@@ -8,7 +8,7 @@ from django_fusion.fragments.forms.delete import DeleteModelView
 from django_fusion.fragments.generic.detail import DetailModelView
 from django_fusion.fragments.forms.update import UpdateModelView
 from django_fusion.contrib import DEFAULT, first_not_default, has_object_perm
-from django_fusion.contrib import ViewProp as viewprop
+from functools import cached_property as viewprop
 
 from ..core.base import ViewsetMeta
 from .base import BaseModelViewset
@@ -248,3 +248,54 @@ class ReadonlyModelViewset(DetailViewMixin, ListBulkActionsMixin, AppMenuMixin, 
 	"""
 	Readonly model viewset with List and object details view only
 	"""
+
+
+
+from django.core.paginator import InvalidPage, Paginator
+
+
+def paginate_queryset(queryset, *, page=None, per_page=None, max_per_page=100, default_per_page=25):
+    """Bound a queryset page in the database before row materialization."""
+    try:
+        per = int(per_page) if per_page is not None else default_per_page
+    except (TypeError, ValueError):
+        per = default_per_page
+    per = max(1, min(per, max_per_page))
+    try:
+        p = int(page) if page is not None else 1
+    except (TypeError, ValueError):
+        p = 1
+    p = max(1, p)
+    paginator = Paginator(queryset, per)
+    try:
+        page_obj = paginator.page(p)
+    except InvalidPage:
+        page_obj = paginator.page(paginator.num_pages)
+    return page_obj
+
+
+def validate_ordering_field(ordering_field: str, allowed: list[str] | set[str]) -> str:
+    """Validate an ordering field against an explicit allowlist."""
+    field = ordering_field.strip()
+    name = field.lstrip("-")
+    if name not in allowed:
+        raise ValueError(f"ordering field {ordering_field!r} is not allowed")
+    return field
+
+
+def validate_filter_fields(filters: dict, allowed: list[str] | set[str]) -> dict:
+    """Reject filter keys not in the explicit allowlist."""
+    out = {}
+    for key, value in filters.items():
+        if key not in allowed:
+            raise ValueError(f"filter field {key!r} is not allowed")
+        out[key] = value
+    return out
+
+
+def validate_search_fields(search_fields: list[str], allowed: list[str] | set[str]) -> list[str]:
+    """Validate search fields against an explicit allowlist."""
+    for field in search_fields:
+        if field not in allowed:
+            raise ValueError(f"search field {field!r} is not allowed")
+    return search_fields

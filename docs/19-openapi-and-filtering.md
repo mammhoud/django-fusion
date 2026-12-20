@@ -1,30 +1,32 @@
 # OpenAPI & API Filtering — DF-019
 
 > Source of truth: `src/django_fusion/plugins/apis/openapi.py`,
-> `src/django_fusion/plugins/apis/viewsets.py`, and
-> `src/django_fusion/plugins/apis/bolt.py`. This doc maps the
-> [django-bolt OpenAPI guide](https://bolt.farhana.li/topics/openapi/) onto
-> the django-fusion `apis` plugin so the same documentation/filtering
-> discipline applies whether the API is served by Django or by a Bolt Rust
-> server.
+> `src/django_fusion/plugins/apis/router.py`, and
+> `src/django_fusion/plugins/apis/viewsets.py`. This doc maps the concepts from
+> the django-bolt OpenAPI guide onto the django-fusion `apis` plugin so the same
+> documentation/filtering discipline applies. django-bolt is **not** a runtime
+> dependency; the API path is Django-native.
 
 ## Status
 
-Two complementary roads exist:
+The API path is Django-native:
 
 1. **Django-native OpenAPI** — `OpenAPISpec` + `openapi_json` / `openapi_docs`
    (`src/django_fusion/plugins/apis/openapi.py`). Zero extra dependencies,
-   works on any gunicorn/uvicorn-served site. This is the road the
-   CTC Research / Precis sites use.
-2. **Bolt auto-OpenAPI** — `build_bolt_api()` + `OpenAPIConfig`
-   (`src/django_fusion/plugins/apis/bolt.py`). Only active when `django_bolt`
-   is installed; serves `/docs`, `/docs/openapi.json`, Swagger/Redoc/Scalar
-   from the Bolt Rust server.
+   works on any gunicorn/uvicorn-served site. `spec_from_router(router)` can
+   generate the OpenAPI document directly from registered `ApiRouter` routes.
+2. **Django-native API router** — `ApiRouter` (`src/django_fusion/plugins/apis/router.py`)
+   registers decorator-based endpoints and returns standard Django URL patterns
+   via `as_urlpatterns()`. Request parsing, limits, typed errors and JSON
+   responses go through the shared request/response adapters.
+
+The former `django-bolt` bridge and its `bolt.py` module were removed. Any
+historical Bolt concepts below are mapping guidance only.
 
 Both roads answer with the same dual-mode `APISViewMixin.respond` contract
 (component HTML in render-first mode, codec JSON in data mode).
 
-## The django-bolt → django-fusion mapping
+## Concept mapping (django-bolt OpenAPI guide → django-fusion)
 
 | django-bolt (from the OpenAPI guide) | django-fusion equivalent |
 |---------------------------------------|--------------------------|
@@ -38,7 +40,7 @@ Both roads answer with the same dual-mode `APISViewMixin.respond` contract
 ## Django-native OpenAPI
 
 ```python
-# projects/.../backend/apps/core/openapi.py
+# your_project/core/openapi.py
 from django_fusion.plugins.apis.openapi import OpenAPISpec
 
 spec = OpenAPISpec(
@@ -132,33 +134,58 @@ surface stays explicit and safe. List responses include `results`, `count`,
 Source: `FusionApiViewset.apply_filters`, `apply_ordering`, `_page`
 (`src/django_fusion/plugins/apis/viewsets.py`).
 
-## Bolt auto-OpenAPI (when django_bolt is installed)
+## Django-native API router
+
+`ApiRouter` registers endpoints with method decorators and exposes ordinary
+Django URL patterns. Handlers receive the Django `request` plus `payload`
+(parsed JSON for `POST`/`PUT`/`PATCH`), `query` and path `params`.
 
 ```python
-from django_fusion.plugins.apis.bolt import build_bolt_api, mount_model_crud
+from django_fusion.plugins.apis.router import ApiRouter, ApiError
+from django_fusion.plugins.apis.openapi import spec_from_router
 
-api = build_bolt_api(prefix="/bolt", title="CTC Research API")
-if api is not None:
-    mount_model_crud(api, Publication, prefix="/publications")
+api = ApiRouter(prefix="api")
+
+
+@api.get("publications/", name="publication-list", summary="List publications", tags=["research"])
+def list_publications(request, *, payload, query, params, context):
+    return {"results": []}
+
+
+@api.post("publications/", name="publication-create")
+def create_publication(request, *, payload, query, params, context):
+    if not payload.get("title"):
+        raise ApiError("title is required", status=400, errors={"title": "required"})
+    return {"created": payload}
+
+
+# urls.py
+urlpatterns = api.as_urlpatterns()
+
+# OpenAPI generated from the registered routes
+spec = spec_from_router(api, title="Research API", version="1.0.0")
 ```
 
-`build_bolt_api()` configures `OpenAPIConfig` with the title/version and
-serves `/bolt/docs` + `/bolt/docs/openapi.json`. `is_bolt_installed()` gates
-the optional import so the same code degrades gracefully when the Rust server
-is absent — this mirrors the operit sidecar pattern.
+Route `auth=` accepts a callable `(request) -> bool` (returning `False` or
+raising yields a 403); Django sessions, CSRF and permissions stay the authority.
+Malformed JSON maps to a 400, oversized bodies to a 413, and unknown methods to
+a 405.
 
 ## Choosing a road
 
-- **Django-served site** (Precis, CTC, Operit): use the Django-native
-  `OpenAPISpec` + viewset filtering. No second process to run.
-- **High-throughput Rust sidecar** (operit professional): use the bolt
-  bridge; bolt generates the OpenAPI spec from `response_model`/msgspec types
-  automatically.
+- **Django-served site**: use the Django-native `ApiRouter` + `OpenAPISpec` +
+  viewset filtering. No second process to run.
+- **High-throughput Rust transport** (optional): the Rust ASGI server is a
+  transport-only backend — application auth, permissions and OpenAPI stay in
+  Django. It is not required, and Python ASGI (gunicorn/uvicorn) remains the
+  reference path.
 
-Do not run both for the same resource — pick one serving road per endpoint and
-keep the `/apis/*` vs `/bolt/*` prefixes distinct.
+Do not mount two serving roads for the same resource — pick one per endpoint and
+keep the URL prefixes distinct.
 
 
 ## Blueprint links
 
-The shared ViewSpec/ActionSpec contract and adapter strategy for API and UI viewsets are planned in [DF-033](33-view-architecture-and-viewsets-blueprint.md). API viewsets remain a distinct adapter from UI route viewsets. See the [Blueprint Registry](BLUEPRINTS.md) for sequencing and dependencies.
+Forward-looking ViewSpec/ActionSpec, adapter strategy, sequencing and dependency
+plans live outside this shipped reference set. API viewsets remain a distinct
+adapter from UI route viewsets.

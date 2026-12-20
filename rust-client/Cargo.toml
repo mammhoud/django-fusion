@@ -1,0 +1,19 @@
+[package]
+name = "django_fusion_rust_client"
+version = "0.1.0"
+edition = "2021"
+description = "Optional Rust reqwest outbound client backend for django-fusion"
+license = "MIT"
+
+[lib]
+name = "django_fusion_rust_client"
+crate-type = ["cdylib"]
+
+[dependencies]
+pyo3 = { version = "0.22", features = ["extension-module"] }
+reqwest = { version = "0.12", features = ["rustls-tls"], default-features = false }
+tokio = { version = "1", features = ["rt-multi-thread"] }
+
+[profile.release]
+lto = true
+opt-level = 3

@@ -1,0 +1,25 @@
+[build-system]
+requires = ["maturin>=1.16,<1.17"]
+build-backend = "maturin"
+
+[project]
+name = "django_fusion_rust_server"
+version = "0.1.0"
+description = "Optional Rust Hyper/Tokio ASGI server for django-fusion (HTTP/1.1 conformance)"
+license = {text = "MIT"}
+authors = [{name = "django-fusion team"}]
+requires-python = ">=3.11"
+classifiers = [
+    "Programming Language :: Rust",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "License :: OSI Approved :: MIT License",
+]
+
+[tool.maturin]
+module-name = "django_fusion_rust_server"
+binding = "pyo3"
+interpreter = "cp311"
+compatibility = "linux"
+skip-audit = true

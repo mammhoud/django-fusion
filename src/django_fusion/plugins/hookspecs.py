@@ -94,3 +94,33 @@ def register_plugin_specs(register: Callable[["PluginSpec"], None]) -> None:
         def register_plugin_specs(register):
             register(PluginSpec(name=__name__, capabilities={"my-feature"}))
     """
+
+
+
+@hookspec(firstresult=False)
+def fusion_register_adapters(registry) -> None:
+    """Versioned hook for registering adapters (PL-179).
+
+    Plugins receive the adapter registry and may register one or more
+    :class:`~django_fusion.routes.contracts.AdapterSpec` instances.
+    Implementations should be idempotent and must not perform I/O at
+    registration time.
+    """
+
+
+HOOK_POLICY = {
+    "fusion_register_adapters": {
+        "version": 1,
+        "ordering": "tryfirst",
+        "sync": True,
+        "error": "normalize",
+        "compatibility": "additive",
+    },
+    "register_plugin_specs": {
+        "version": 1,
+        "ordering": "trylast",
+        "sync": True,
+        "error": "normalize",
+        "compatibility": "additive",
+    },
+}

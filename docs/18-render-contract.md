@@ -184,7 +184,7 @@ The LMS call-sites that were migrated in the same change set follow this
 exact pattern:
 
 ```django
-{# projects/precis — learning/course.html #}
+{# learning/course.html #}
 {% comp "courses/details/header.html" course=course / %}
 {% comp "courses/details/overview.html" course=course / %}
 {% comp "courses/details/curriculum.html" course=course / %}

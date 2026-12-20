@@ -1,7 +1,12 @@
 """Form mixins for the django-fusion management layer."""
 
-from crispy_forms.helper import FormHelper
-from crispy_forms.layout import HTML, Field, Layout, Submit
+try:
+    from crispy_forms.helper import FormHelper
+    from crispy_forms.layout import HTML, Field, Layout, Submit
+except Exception:  # optional dependency
+    FormHelper = None  # type: ignore[assignment]
+    HTML = Field = Layout = Submit = None  # type: ignore[assignment]
+
 from django import forms
 from django.conf import settings
 from django.utils.safestring import mark_safe
@@ -631,3 +636,61 @@ class PasswordVerificationMixin:
             self.add_error("password2", "Passwords do not match. Please enter the same password in both fields.")
 
         return cleaned_data
+
+
+# ---------------------------------------------------------------------------
+# Lifecycle helpers (PL-174)
+# ---------------------------------------------------------------------------
+import secrets
+from dataclasses import dataclass
+from typing import Any, Mapping
+
+
+def generate_idempotency_token() -> str:
+    return secrets.token_urlsafe(24)
+
+
+@dataclass
+class FormLifecycle:
+    """Explicit bound/unbound form lifecycle wrapper.
+
+    Uses Django Forms as the validation authority.
+    """
+
+    form_class: type[forms.BaseForm]
+    prefix: str | None = None
+    initial: dict[str, Any] | None = None
+    idempotency_token: str | None = None
+
+    def bind(self, *, data: Mapping[str, Any] | None = None, files: Mapping[str, Any] | None = None, instance: Any = None):
+        kwargs: dict[str, Any] = {}
+        if self.prefix is not None:
+            kwargs["prefix"] = self.prefix
+        if self.initial is not None:
+            kwargs["initial"] = self.initial
+        if instance is not None:
+            kwargs["instance"] = instance
+        if data is not None:
+            return self.form_class(data=data, files=files, **kwargs)
+        return self.form_class(**kwargs)
+
+    def check_idempotency(self, seen_tokens: set[str]) -> bool:
+        """Return True if token is new and record it; False if duplicate."""
+        token = self.idempotency_token
+        if not token:
+            return True
+        if token in seen_tokens:
+            return False
+        seen_tokens.add(token)
+        return True
+
+
+def build_formset(formset_class, *, data: Mapping[str, Any] | None = None, files: Mapping[str, Any] | None = None, prefix: str | None = None, initial: Any = None):
+    kwargs: dict[str, Any] = {}
+    if prefix is not None:
+        kwargs["prefix"] = prefix
+    if initial is not None:
+        kwargs["initial"] = initial
+    if data is not None:
+        return formset_class(data=data, files=files, **kwargs)
+    return formset_class(**kwargs)

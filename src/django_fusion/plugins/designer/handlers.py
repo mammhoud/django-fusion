@@ -333,3 +333,30 @@ def designer_preview(name: str, props: dict[str, Any] | None = None, max_chars: 
         "write_required": False,
         "security_note": "Preview accepts a registered component name and JSON props; raw template source is not accepted.",
     }
+
+
+
+def designer_generate_view_draft(spec: Any, graph: str | None = None) -> dict[str, Any]:
+    """Generate a reviewable view draft from a validated ViewSpec (PL-182)."""
+    from django_fusion.plugins.designer.drafts import generate_view_draft
+
+    draft = generate_view_draft(spec, graph=graph)
+    return draft.to_dict()
+
+
+def designer_generate_form_draft(name: str, fields: list[str]) -> dict[str, Any]:
+    from django_fusion.plugins.designer.drafts import generate_form_draft
+
+    return generate_form_draft(name, fields).to_dict()
+
+
+def designer_generate_table_draft(name: str, columns: list[str]) -> dict[str, Any]:
+    from django_fusion.plugins.designer.drafts import generate_table_draft
+
+    return generate_table_draft(name, columns).to_dict()
+
+
+def designer_generate_workflow_draft(name: str, steps: list[str]) -> dict[str, Any]:
+    from django_fusion.plugins.designer.drafts import generate_workflow_draft
+
+    return generate_workflow_draft(name, steps).to_dict()

@@ -1,9 +1,7 @@
-"""Token helpers shared by django-fusion Bolt API integrations.
+"""Token helpers shared by django-fusion API integrations.
 
-The module is deliberately dependency-light at import time: PyJWT and
-``django_bolt`` are loaded only when a caller requests token operations. This
-lets projects keep their Django render/API fallback working when the optional
-Bolt runtime is not installed.
+The module is dependency-light at import time: PyJWT is loaded only when a
+caller requests token operations.
 """
 from __future__ import annotations
 
@@ -16,9 +14,12 @@ from typing import Any
 from django.conf import settings as django_settings
 
 __all__ = [
+    "ApiAuthenticationError",
+    "ApiPermissionError",
     "BoltTokenConfig",
+    "DjangoBearerAuthentication",
+    "DjangoPermissionAdapter",
     "FusionTokenError",
-    "build_bolt_auth",
     "extract_bearer_token",
     "get_token_config",
     "refresh_payload",
@@ -43,7 +44,7 @@ class BoltTokenConfig:
     """Configuration for JWT bearer tokens and optional static API keys.
 
     Raw values are read from environment/settings at construction time and are
-    never included in ``repr`` output. API keys are passed to django-bolt only
+    never included in ``repr`` output. API keys are used only
     when explicitly configured.
     """
 
@@ -123,7 +124,7 @@ class BoltTokenConfig:
         try:
             import jwt
         except ImportError as exc:  # pragma: no cover - optional dependency
-            raise FusionTokenError("PyJWT is required to issue Bolt tokens") from exc
+            raise FusionTokenError("PyJWT is required to issue API tokens") from exc
 
         now = int(time.time())
         payload = {
@@ -146,7 +147,7 @@ class BoltTokenConfig:
         try:
             import jwt
         except ImportError as exc:  # pragma: no cover - optional dependency
-            raise FusionTokenError("PyJWT is required to verify Bolt tokens") from exc
+            raise FusionTokenError("PyJWT is required to verify API tokens") from exc
 
         options: dict[str, Any] = {"require": ["sub", "iat", "exp"]}
         kwargs: dict[str, Any] = {
@@ -160,7 +161,7 @@ class BoltTokenConfig:
         try:
             payload = jwt.decode(token, self.secret, **kwargs)
         except Exception as exc:  # noqa: BLE001 - normalize provider errors
-            raise FusionTokenError("Invalid or expired Bolt token") from exc
+            raise FusionTokenError("Invalid or expired API token") from exc
         return dict(payload)
 
     def bearer_headers(self, token: str) -> dict[str, str]:
@@ -352,36 +353,50 @@ def refresh_payload(
     return user_token_payload(user, config=token_config)
 
 
-def build_bolt_auth(config: BoltTokenConfig | None = None) -> list[Any]:
-    """Construct django-bolt JWT/API-key authentication backends.
+# ---------------------------------------------------------------------------
+# Django-native auth/permission adapters
+# ---------------------------------------------------------------------------
 
-    Returns an empty list when django-bolt is unavailable or no backend can be
-    configured. The caller can pass the result directly as ``auth=`` on Bolt
-    decorators. No token value is logged or serialized.
-    """
-    try:
-        from django_bolt.auth import APIKeyAuthentication, JWTAuthentication
-    except (ImportError, ModuleNotFoundError):
-        return []
 
-    token_config = get_token_config(config)
-    backends: list[Any] = []
-    if token_config.secret:
-        # The released Bolt API accepts ``secret``; the positional fallback
-        # keeps this helper compatible with the older constructor used by the
-        # POS sidecar.
+class ApiAuthenticationError(FusionTokenError):
+    """Raised when API authentication fails."""
+
+
+class ApiPermissionError(FusionTokenError):
+    """Raised when API permission checks fail."""
+
+
+class DjangoBearerAuthentication:
+    """Authenticate a Django request via a verified bearer access token."""
+
+    def __init__(self, config: BoltTokenConfig | None = None):
+        self.config = config
+
+    def authenticate(self, request: Any) -> Any:
+        user = verify_request_user(request, config=self.config)
+        # attach for downstream handlers without changing Django auth middleware
         try:
-            backends.append(JWTAuthentication(secret=token_config.secret))
-        except TypeError:
-            backends.append(JWTAuthentication(token_config.secret))
-    if token_config.api_key:
-        try:
-            backends.append(
-                APIKeyAuthentication(
-                    api_keys={token_config.api_key},
-                    header=token_config.api_key_header,
-                )
-            )
-        except TypeError:
-            backends.append(APIKeyAuthentication({token_config.api_key}))
-    return backends
+            request.api_user = user
+        except Exception:
+            pass
+        return user
+
+
+class DjangoPermissionAdapter:
+    """Global and object-level permission checks for API handlers."""
+
+    def __init__(self, *, permissions: list[str] | tuple[str, ...] = (), require_authenticated: bool = True):
+        self.permissions = tuple(permissions)
+        self.require_authenticated = require_authenticated
+
+    def check(self, request: Any, *, obj: Any = None, user: Any = None) -> None:
+        resolved_user = user or getattr(request, "api_user", None) or getattr(request, "user", None)
+        if self.require_authenticated and not getattr(resolved_user, "is_authenticated", False):
+            raise ApiPermissionError("Authentication required")
+        for perm in self.permissions:
+            if obj is not None:
+                allowed = resolved_user.has_perm(perm, obj)
+            else:
+                allowed = resolved_user.has_perm(perm)
+            if not allowed:
+                raise ApiPermissionError(f"Permission denied: {perm}")

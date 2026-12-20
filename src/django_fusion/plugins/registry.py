@@ -27,6 +27,7 @@ import importlib
 from threading import Lock
 from typing import Any
 
+from .adapters import AdapterRegistry
 from .catalog import PluginSpec, get_catalog
 from .manager import pm
 
@@ -55,7 +56,32 @@ class PluginRegistry:
         self._catalog: dict[str, PluginSpec] = {}
         self._lock = Lock()
         self._hook_specs_loaded = False
+        self._adapters = AdapterRegistry()
         self.rebuild_catalog()
+        self._register_default_adapters()
+
+    def _register_default_adapters(self) -> None:
+        try:
+            from django_fusion.routes.route_adapters import register_default_adapters
+
+            register_default_adapters(self._adapters)
+        except Exception:
+            # Keep plugin registry usable even if route adapter module is unavailable.
+            pass
+
+    # ── Adapter registry ─────────────────────────────────────────────────
+    def register_adapter(self, spec: Any) -> Any:
+        """Register a declarative adapter spec by stable ID."""
+        return self._adapters.register_adapter(spec)
+
+    def get_adapter(self, name: str) -> Any:
+        return self._adapters.get_adapter(name)
+
+    def select_adapter(self, **kwargs: Any) -> Any:
+        return self._adapters.select_adapter(**kwargs)
+
+    def adapter_diagnostics(self) -> dict[str, Any]:
+        return self._adapters.diagnostics()
 
     # ── Catalog ──────────────────────────────────────────────────────────
     def rebuild_catalog(self) -> None:

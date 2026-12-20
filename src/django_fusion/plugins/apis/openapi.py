@@ -1,10 +1,7 @@
 """OpenAPI documentation for the django-fusion ``apis`` plugin.
 
-Django-bolt auto-serves OpenAPI docs (``/docs``, ``/docs/openapi.json``,
-Swagger / Redoc / Scalar / RapiDoc / Stoplight UIs) from a ``BoltAPI`` with an
-``OpenAPIConfig``. This module provides the **Django-native equivalent** so a
-plain Django/Wagtail site — which is served by gunicorn/uvicorn rather than a
-Bolt Rust server — can expose the same contract without a second serving stack:
+This module provides a Django-native OpenAPI 3.1 builder and docs views so a
+plain Django/Wagtail site can expose an API contract without a separate runtime:
 
 * :class:`OpenAPISpec` — a small, declarative OpenAPI 3.1 builder with
   summaries, tags, query parameters, and per-status-code response schemas.
@@ -12,7 +9,7 @@ Bolt Rust server — can expose the same contract without a second serving stack
 * :func:`openapi_docs` — a minimal HTML shell that loads Swagger UI for the
   configured spec (no build step; one CDN script tag).
 
-The model maps 1:1 onto django-bolt's documented concepts so the same
+The model maps onto common OpenAPI concepts so the same
 thinking (``summary``/``description``/``tags``, ``response_model``,
 ``status_code``, typed query parameters) applies to both roads.
 
@@ -50,7 +47,38 @@ from typing import Any
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.views.decorators.cache import never_cache
 
-__all__ = ["OpenAPISpec", "openapi_json", "openapi_docs"]
+__all__ = ["OpenAPISpec", "openapi_json", "openapi_docs", "spec_from_router"]
+
+
+def spec_from_router(router: Any, *, title: str = "Django Fusion API", version: str = "1.0.0", description: str = "") -> OpenAPISpec:
+    """Build an OpenAPISpec from a django_fusion.plugins.apis.router.ApiRouter."""
+    spec = OpenAPISpec(title=title, version=version, description=description)
+    for route in getattr(router, "routes", []):
+        method = route.method.lower()
+        # Convert Django path converters <int:pk> to {pk}
+        import re as _re
+        openapi_path = "/" + _re.sub(r"<(?:[^:>]+:)?([^>]+)>", r"{\1}", route.path)
+        params = []
+        for name in _re.findall(r"<(?:[^:>]+:)?([^>]+)>", route.path):
+            params.append({"name": name, "in": "path", "required": True, "schema": {"type": "string"}})
+        responses = {
+            200: OpenAPISpec.json_response("Success"),
+            400: OpenAPISpec.json_response("Validation error"),
+            403: OpenAPISpec.json_response("Permission denied"),
+        }
+        if method == "post":
+            responses[201] = OpenAPISpec.json_response("Created")
+        spec.add_path(
+            openapi_path,
+            method,
+            summary=route.summary or route.name.replace("_", " ").title(),
+            tags=list(route.tags) or None,
+            params=params or None,
+            responses=responses,
+            operation_id=route.name,
+        )
+    return spec
+
 
 
 class OpenAPISpec:

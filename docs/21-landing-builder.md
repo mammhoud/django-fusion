@@ -197,7 +197,7 @@ The Astro frontend reads `asset_stacks.page_stacks` to know which stacks to requ
 - Use `template_context` for dynamic values; never hard-code per-tenant copy.
 - Validate with `renderer.preview_issues()` before publishing; unresolved
   fields render empty (fail-safe) but should be fixed.
-- Compile the full theme SCSS (`projects/assets/theme/_index.scss`) into your
+- Compile the full theme SCSS (your project's `assets/theme/_index.scss`) into your
   pipeline rather than shipping the lean reference build for production.
 - Use `asset_stacks` field for page-specific asset bundles; keep global defaults
   in `FUSION_DEFAULT_STACKS` and layout defaults in `FUSION_LAYOUT_STACKS`.

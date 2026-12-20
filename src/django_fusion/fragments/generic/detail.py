@@ -9,7 +9,7 @@ from django.http import Http404
 from django.utils.decorators import method_decorator
 from django.views import generic
 
-from django_fusion.contrib import ViewProp as viewprop
+from functools import cached_property as viewprop
 from django_fusion.contrib import get_object_data, has_object_perm
 
 

@@ -45,3 +45,21 @@ for plugin in CORE_PLUGINS:
         logger.error("Failed to load plugin '%s': %s — %s", plugin, type(e).__name__, e)
     except Exception as e:
         logger.error("Unexpected error loading plugin '%s': %s — %s", plugin, type(e).__name__, e)
+
+
+
+def normalize_hook_error(exc: BaseException, *, hook_name: str = "") -> RuntimeError:
+    """Normalize a plugin hook failure into a consistent error type/message."""
+    message = str(exc) or exc.__class__.__name__
+    if hook_name:
+        message = f"hook {hook_name!r} failed: {message}"
+    return RuntimeError(message)
+
+
+def call_normalized_hook(pm_obj, hook_name: str, **kwargs):
+    """Call a pluggy hook with normalized error handling."""
+    try:
+        hook = getattr(pm_obj.hook, hook_name)
+        return hook(**kwargs)
+    except Exception as exc:  # noqa: BLE001
+        raise normalize_hook_error(exc, hook_name=hook_name) from exc

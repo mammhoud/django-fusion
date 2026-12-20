@@ -63,3 +63,10 @@ static/bundles/*.map
 static/bundles/fonts/
 static/bundles/images/
 !static/bundles/.gitkeep
+
+# ── Optional Rust backend build artifacts ───────────────────────────────────
+# The rust-client / rust-server crates build with cargo/maturin; their target
+# dirs and the built wheels must never enter source control.
+rust-client/target/
+rust-server/target/
+dist-rust/

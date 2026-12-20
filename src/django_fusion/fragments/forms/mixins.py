@@ -11,6 +11,7 @@ from __future__ import annotations
 from typing import Any
 
 from django.forms import Form, ModelForm
+from django.forms.models import modelform_factory
 
 from django_fusion.fragments.forms.tag_generator import FormTagGenerator
 
@@ -187,3 +188,60 @@ class FormTableMixin(FormMixin, TableMixin):
             context.update(self.get_table_context_data())
 
         return context
+
+
+class ModelFormLifecycleMixin:
+    """Shared lifecycle helpers for create/update/delete model form views."""
+
+    def get_viewset_form_widgets(self, request, *method_names: str):
+        for name in method_names:
+            if self.viewset and hasattr(self.viewset, name):
+                return getattr(self.viewset, name)(request)
+        return None
+
+    def get_viewset_form_class(self, request, *method_names: str):
+        for name in method_names:
+            if self.viewset and hasattr(self.viewset, name):
+                return getattr(self.viewset, name)(request)
+        return None
+
+    def resolve_form_class(self, request, *, fallback_fields="__all__", widgets=None):
+        form_class = getattr(self, "form_class", None)
+        if form_class is not None:
+            return form_class
+        viewset_form = self.get_viewset_form_class(
+            request,
+            "get_create_form_class" if self.template_name_suffix == "_create" else "get_update_form_class",
+            "get_form_class",
+        )
+        if viewset_form is not None:
+            return viewset_form
+        return modelform_factory(self.model, form=ModelForm, fields=fallback_fields, widgets=widgets)
+
+    def resolve_form_widgets(self, request):
+        form_widgets = getattr(self, "form_widgets", None)
+        if form_widgets is not None:
+            return form_widgets
+        return self.get_viewset_form_widgets(
+            request,
+            "get_create_form_widgets" if self.template_name_suffix == "_create" else "get_update_form_widgets",
+            "get_form_widgets",
+        )
+
+    def resolve_template_names(self):
+        if self.template_name is None:
+            opts = self.model._meta
+            return [
+                f"{opts.app_label}/{opts.model_name}{self.template_name_suffix}.html",
+                f"{opts.app_label}/{opts.model_name}_form.html",
+                "components/views/form.html",
+            ]
+        return [self.template_name]
+
+    def resolve_success_url(self, request, obj=None):
+        if self.viewset and hasattr(self.viewset, "get_success_url"):
+            try:
+                return self.viewset.get_success_url(request, obj=obj)
+            except TypeError:
+                return self.viewset.get_success_url(request)
+        return "../"

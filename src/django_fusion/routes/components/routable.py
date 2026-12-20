@@ -109,7 +109,7 @@ class RoutableComponent(ComponentViews, BaseViewset):
     # page_title alias — kept for backward compat with PageHandler-style views
     page_title: str | None = None  # type: ignore[assignment]
 
-    # Rendering strategy hint for Bolt/Next.js consumers. When True, the
+    # Rendering strategy hint for API/Next.js consumers. When True, the
     # component signals that the Fusion fragment should be rendered server
     # side first and the HTML injected into the Next.js page.
     #

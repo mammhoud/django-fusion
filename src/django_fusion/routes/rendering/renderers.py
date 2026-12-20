@@ -75,7 +75,7 @@ class FusionJSONRenderer:
     """Standardized JSON renderer for django-fusion API/fragment responses.
 
     Mirrors the shape of popular Django API toolkits while remaining
-    framework-agnostic enough to use inside data adapters, bolt views, or
+    framework-agnostic enough to use inside data adapters, API views, or
     plain Django views.
 
     Usage::

@@ -26,8 +26,9 @@
 - **Background tasks** — broker-agnostic registration (Dramatiq or in-process).
 - **Configuration** — Dynaconf multi-environment YAML loader and typed `FUSION_*`
   settings.
-- **Optional integrations** — django-bolt API bridge, django-tables2, allauth,
-  django-webpack-loader, an interactive designer, and MCP routers.
+- **Optional integrations** — a Django-native API router and token auth, django-tables2,
+  allauth, django-webpack-loader, an interactive designer, MCP routers, and optional
+  Rust outbound-client / ASGI-server backends.
 
 It is the canonical `django_fusion` package. Import symbols from `django_fusion.*`
 directly; re-export shims are not supported.
@@ -47,10 +48,10 @@ django-fusion/
 │   ├── management/        # Commands, handlers, filters, managers, utils
 │   ├── tasks/             # Broker-agnostic task registry and backends
 │   ├── site/              # Site-level authentication mixins
-│   ├── plugins/           # Optional: apis (bolt), designer, htmx, unpoly, webpack
+│   ├── plugins/           # Optional: apis (Django-native router), designer, htmx, unpoly, webpack
 │   ├── builder/           # Landing builder: page assembly, themes, styles
 │   ├── template_fields/   # Sandboxed dynamic template field engine
-│   ├── mcp/               # MCP routers (requires the bolt extra)
+│   ├── mcp/               # Django-native MCP routers
 │   ├── contrib/           # Admin, cache, privacy, utility extensions
 │   ├── assets/            # SCSS/JS source for the webpack bundle
 │   └── templates/         # Framework templates and components
@@ -165,5 +166,5 @@ Auxiliary references: [`00-package-guide.md`](00-package-guide.md) (this file),
 | License | MIT — Custom Platforms / Mahmoud Ezzat Moustafa |
 
 Optional integrations are gated behind extras; importing the base package never
-requires them. `django_fusion.mcp` and `django_fusion.plugins.apis` need
-`django-fusion[bolt]`.
+requires them. `django_fusion.plugins.apis` token helpers need
+`django-fusion[api]`; `django_fusion.mcp` uses Django-native routers.

@@ -1,15 +1,7 @@
-"""django-bolt router for django-fusion task MCP tools.
+"""Django-native router for django-fusion task MCP tools.
 
-Exposes the 8 task management tools (inspect, queues, history, retry,
-trigger, stats, purge, workers) as django-bolt endpoints so the Kilo MCP
-server can mount them alongside the designer and prompt catalog routers.
-
-Register on a ``BoltAPI``::
-
-    from django_bolt import BoltAPI
-    from django_fusion.tasks.mcp_router import TaskMCPRouter
-
-    api = TaskMCPRouter().api
+Exposes task management tools (inspect, queues, history, retry, trigger,
+stats, purge, workers) as plain Django JSON endpoints.
 """
 
 from __future__ import annotations
@@ -18,21 +10,18 @@ import json
 import logging
 from typing import Any
 
-try:
-    from django_bolt import BoltAPI
-    from django_bolt.responses import Response
-except ImportError:  # django-bolt is an optional Python 3.12+ extra.
-    BoltAPI = None  # type: ignore[assignment,misc]
-    Response = None  # type: ignore[assignment,misc]
+from django.http import HttpRequest, JsonResponse
+from django.urls import path
+from django.views import View
 
 from django_fusion.tasks.mcp_handlers import (
-    handle_task_inspect,
-    handle_task_queues,
     handle_task_history,
-    handle_task_retry,
-    handle_task_trigger,
-    handle_task_stats,
+    handle_task_inspect,
     handle_task_purge,
+    handle_task_queues,
+    handle_task_retry,
+    handle_task_stats,
+    handle_task_trigger,
     handle_task_workers,
 )
 from django_fusion.tasks.mcp_tools import MCP_TASK_TOOLS
@@ -51,81 +40,77 @@ _HANDLERS: dict[str, Any] = {
 }
 
 
-def _read_json_body(request: dict[str, Any]) -> dict[str, Any] | None:
-    """Decode the raw request body into a JSON object, or ``None``."""
-    raw = request.get("body", b"")
-    if isinstance(raw, (bytes, bytearray)):
-        raw = raw.decode("utf-8", "replace")
+def _read_json_body(request: HttpRequest) -> dict[str, Any] | None:
+    raw = request.body
+    if not raw:
+        return {}
     try:
-        body = json.loads(raw) if raw else {}
-    except (TypeError, ValueError):
+        body = json.loads(raw.decode("utf-8"))
+    except (TypeError, ValueError, UnicodeDecodeError):
         return None
     return body if isinstance(body, dict) else None
 
 
-def register_task_routes(api: BoltAPI) -> None:
-    """Register the django-fusion task MCP endpoints on *api*."""
+class TaskToolsListView(View):
+    def get(self, request: HttpRequest, *args: Any, **kwargs: Any) -> JsonResponse:
+        return JsonResponse(
+            {
+                "tools": [
+                    {
+                        "name": name,
+                        "description": spec["description"],
+                        "parameters": spec["parameters"],
+                    }
+                    for name, spec in MCP_TASK_TOOLS.items()
+                ]
+            }
+        )
 
-    @api.get("/tasks/tools", tags=["tasks-mcp"])
-    def tools_list() -> dict[str, Any]:
-        """List all available task MCP tools with their schemas."""
-        return {
-            "tools": [
-                {
-                    "name": name,
-                    "description": spec["description"],
-                    "parameters": spec["parameters"],
-                }
-                for name, spec in MCP_TASK_TOOLS.items()
-            ]
-        }
 
-    @api.post("/tasks/call", tags=["tasks-mcp"])
-    def tools_call(request: dict[str, Any]) -> Any:
-        """JSON-RPC endpoint for task operations."""
+class TaskToolsCallView(View):
+    def post(self, request: HttpRequest, *args: Any, **kwargs: Any) -> JsonResponse:
         body = _read_json_body(request)
         if body is None:
-            return Response(status_code=400, content={"error": "Invalid JSON body"})
+            return JsonResponse({"error": "Invalid JSON body"}, status=400)
 
-        tool_name = body.get("params", {}).get("name")
-        arguments = body.get("params", {}).get("arguments", {})
+        params = body.get("params") or {}
+        tool_name = params.get("name")
+        arguments = params.get("arguments") or {}
+        if not isinstance(arguments, dict):
+            return JsonResponse({"error": "arguments must be an object"}, status=400)
 
         handler = _HANDLERS.get(tool_name)
         if handler is None:
-            return Response(
-                status_code=404,
-                content={
-                    "error": f"Unknown tool: {tool_name}",
-                    "available": sorted(_HANDLERS.keys()),
-                },
+            return JsonResponse(
+                {"error": f"Unknown tool: {tool_name}", "available": sorted(_HANDLERS.keys())},
+                status=404,
             )
 
         try:
             result = handler(**arguments)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             logger.exception("Task MCP tool %r failed", tool_name)
-            return Response(status_code=500, content={"error": str(exc)})
+            return JsonResponse({"error": str(exc)}, status=500)
 
-        return {
-            "jsonrpc": "2.0",
-            "id": body.get("id"),
-            "result": result,
-        }
+        return JsonResponse({"jsonrpc": "2.0", "id": body.get("id"), "result": result})
+
+
+def get_urlpatterns(prefix: str = "") -> list[Any]:
+    base = prefix.strip("/")
+    p = f"{base}/" if base else ""
+    return [
+        path(f"{p}tasks/tools", TaskToolsListView.as_view(), name="task-mcp-tools"),
+        path(f"{p}tasks/call", TaskToolsCallView.as_view(), name="task-mcp-call"),
+    ]
 
 
 class TaskMCPRouter:
-    """Builds a :class:`django_bolt.BoltAPI` exposing django-fusion task MCP tools."""
+    """Django-native task MCP router."""
 
     def __init__(self, *, prefix: str = "", **kwargs: Any) -> None:
-        if BoltAPI is None:
-            raise RuntimeError(
-                "TaskMCPRouter requires the optional django-bolt dependency; "
-                "install django-fusion[bolt] on Python 3.12+ first."
-            )
-        self.api = BoltAPI(prefix=prefix, **kwargs)
-        register_task_routes(self.api)
+        self.prefix = prefix
+        self.urlpatterns = get_urlpatterns(prefix)
 
     @staticmethod
-    def register(api: BoltAPI) -> None:
-        """Register the task routes onto an existing BoltAPI."""
-        register_task_routes(api)
+    def get_urlpatterns(prefix: str = "") -> list[Any]:
+        return get_urlpatterns(prefix)

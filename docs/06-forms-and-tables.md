@@ -1,8 +1,7 @@
 # Forms & Tables — DF-006
 
-> This page is the short API map. The canonical implementation and extension
-> guide is [DF-032: Custom Forms, Tables, HTMX & Alpine.js](32-custom-forms-and-tables.md).
-> DF-032 distinguishes verified current behavior from proposed improvements.
+> This page is the short API map. Forward-looking forms, tables, HTMX and Alpine
+> plans live in the workspace library plan set, outside this shipped reference.
 
 ## Public entry points
 
@@ -104,6 +103,6 @@ template with the routable-component table template.
 - Apply filters, ordering allowlists, and pagination before row materialization.
 - Keep Wagtail-specific form block templates behind the Wagtail integration.
 
-See [DF-032](32-custom-forms-and-tables.md) for complete form lifecycle,
-HTMX/Alpine attributes, widget customization, table styling, plugins, workflow
-nodes, Designer scaffolding, audit findings, and the implementation/test plan.
+For the complete proposed form lifecycle, HTMX/Alpine attributes, widget
+customization, table styling, plugins, workflow nodes, Designer scaffolding and
+audit findings, see the workspace library plan set outside this reference tree.

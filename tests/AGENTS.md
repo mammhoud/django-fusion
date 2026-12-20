@@ -44,9 +44,9 @@ Django settings live in `_django_settings.py` and are applied by
 - Pure-library tests only: no monorepo paths, no running services, no network.
 - Assert response contracts and public behavior, not private implementation
   details.
-- Optional extras (`bolt`, `tables`, `auth`, `webpack`, `tasks`) must degrade to
-  a **skip**, never a collection error. Guard the third-party import *before*
-  importing it — see `test_bolt_inprocess.py`.
+- Optional extras (`api`, `tables`, `auth`, `webpack`, `tasks`, `rust-client`,
+  `rust-server`) must degrade to a **skip**, never a collection error. Guard the
+  third-party import *before* importing it — see `test_asgi_server_contract.py`.
 - Keep tests independent and order-insensitive. Scanner/analyzer assertions
   must not depend on filesystem traversal order.
 - Fixtures belong in `stubs/`, `assets/`, or the `test_templates*` directories;

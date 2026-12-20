@@ -73,9 +73,7 @@ dev = [
 webpack = [
     "django-webpack-loader>=3.2.3",
 ]
-bolt = [
-    "django-bolt>=0.4; python_version >= \"3.12\"",
-    "msgspec>=0.21",
+api = [
     "PyJWT>=2.8",
 ]
 tables = [
@@ -87,6 +85,16 @@ tasks = [
 ]
 auth = [
     "django-allauth>=65",
+]
+rust-client = [
+    # The compiled `django_fusion_rust_client` extension is built separately
+    # (see rust-client/ and the packaging notes). HTTPX remains the portable
+    # correctness baseline and fallback transport.
+    "httpx>=0.27",
+]
+rust-server = [
+    # The compiled `django_fusion_rust_server` extension is built separately
+    # (see rust-server/). Standard Python ASGI servers remain supported.
 ]
 
 # ---------------------------------------------------------------------------
@@ -173,7 +181,7 @@ ignore = [
     #   `management/handlers/mixins/__init__.py`).
     # - Optional-dependency tests must call `pytest.importorskip(...)` before
     #   importing the dependency, or collection errors instead of skipping
-    #   (`tests/test_bolt_inprocess.py`).
+    #   (`tests/test_asgi_server_contract.py`).
     #
     # Every such site is intentional and locally commented. E401 (multiple
     # imports on one line) stays enabled.

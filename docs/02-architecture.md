@@ -44,7 +44,7 @@ src/django_fusion/
 │   ├── assets/        #   asset registry/pipeline
 │   └── health/        #   /health/, /health/database/, /health/assets/
 ├── plugins/           # Extension layer (the framework's plugin system — §5)
-│   ├── apis/          #   typed API helpers (schemas, bolt)
+│   ├── apis/          #   Django-native API router, auth, schemas, OpenAPI
 │   ├── debug_tools/   #   debug toolbar, Silk, livereload, monitoring, errors
 │   ├── designer/      #   component catalog, field/form/table scaffolds
 │   ├── htmx/          #   HtmxDetails, fragment/SSE helpers

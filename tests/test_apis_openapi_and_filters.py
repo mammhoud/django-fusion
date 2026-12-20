@@ -2,7 +2,7 @@
 
 Covers the declarative query-parameter filtering, search, ordering and
 pagination added to the ``apis`` plugin, plus the Django-native OpenAPI 3.1
-builder/views that mirror django-bolt's ``/docs`` + ``/docs/openapi.json``
+builder/views that provide ``/docs`` + ``/docs/openapi.json``
 contract.
 
 Run with::

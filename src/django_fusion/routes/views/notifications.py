@@ -9,7 +9,8 @@ import logging
 from typing import Union
 
 from django.http import HttpRequest, HttpResponse, JsonResponse, StreamingHttpResponse
-from django_fusion.contrib import ComponentViews, NotificationMixin
+from django_fusion.routes.pages.handler import ComponentViews
+from django_fusion.routes.http.notifications import NotificationMixin
 
 logger = logging.getLogger(__name__)
 

@@ -89,6 +89,15 @@ def register_asset_types(register_type: Callable[[AssetType], None]):
 class Asset:
     path: Path
     type: AssetType
+    # Optional attributes for rendering (SRI, CSP, module, etc.)
+    integrity: str | None = None
+    crossorigin: str | None = None
+    nonce: str | None = None
+    defer: bool = False
+    async_attr: bool = False
+    module: bool = False
+    nomodule: bool = False
+    fetchpriority: str | None = None
 
     @override
     def __hash__(self) -> int:
@@ -97,14 +106,40 @@ class Asset:
     def exists(self) -> bool:
         return self.path.exists()
 
-    def render(self):
+    def _render_attrs(self) -> str:
+        """Build HTML attribute string for optional attributes."""
+        attrs = []
+        if self.integrity:
+            attrs.append(f'integrity="{self.integrity}"')
+        if self.crossorigin:
+            attrs.append(f'crossorigin="{self.crossorigin}"')
+        if self.nonce:
+            attrs.append(f'nonce="{self.nonce}"')
+        if self.defer:
+            attrs.append("defer")
+        if self.async_attr:
+            attrs.append("async")
+        if self.module:
+            attrs.append('type="module"')
+        if self.nomodule:
+            attrs.append("nomodule")
+        if self.fetchpriority:
+            attrs.append(f'fetchpriority="{self.fetchpriority}"')
+        return " " + " ".join(attrs) if attrs else ""
+
+    def render(self) -> str:
         if self.url is None:
             return ""
 
+        # Generate unique ID from path hash to avoid duplicates
+        path_hash = hash(str(self.path)) & 0xFFFFFFFF
+        asset_id = f"fusion-asset-{path_hash:x}"
+
+        attrs = self._render_attrs()
         if self.type.element == AssetElement.STYLESHEET:
-            return f'<link id="fragment-stylesheet" rel="stylesheet" href="{self.url}">'
+            return f'<link id="{asset_id}" rel="stylesheet" href="{self.url}"{attrs}>'
         elif self.type.element == AssetElement.SCRIPT:
-            return f'<script id="fragment-script" src="{self.url}"></script>'
+            return f'<script id="{asset_id}" src="{self.url}"{attrs}></script>'
 
     @property
     def absolute_path(self):

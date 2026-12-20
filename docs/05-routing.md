@@ -232,4 +232,6 @@ flowchart LR
 
 ## Blueprint links
 
-The future-state integration of function views, Django CBVs, components, UI Viewsets, ModelViewsets, API viewsets and custom handlers is planned in [DF-033](33-view-architecture-and-viewsets-blueprint.md). Track dependencies and delivery order in the [Blueprint Registry](BLUEPRINTS.md). This does not change the current routing API by itself.
+Forward-looking integration plans for function views, Django CBVs, components,
+UI Viewsets, ModelViewsets, API viewsets and custom handlers live outside this
+shipped reference set. This does not change the current routing API by itself.

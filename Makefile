@@ -70,6 +70,10 @@ check:
 	@echo "→ Checking plugin descriptions against the catalog..."
 	@python3 scripts/generate_plugin_products.py --check
 
+assets-check:
+	@echo "→ Running asset validation with skew check..."
+	@uv run python -c "import os, django; from django.conf import settings; from tests._django_settings import TEST_SETTINGS, configure; configure(only_if_unconfigured=False); from django.core.management import call_command; from django_fusion.management.commands.assets_check import Command as AssetsCheckCommand; call_command(AssetsCheckCommand(), '--check-skew')"
+
 docs:
 	@echo "→ Regenerating package docs..."
 	@python3 scripts/generate_design_docs.py
@@ -80,6 +84,23 @@ docs:
 plugin-template:
 	@test -n "$(PLUGIN)" || { echo "✖ usage: make plugin-template PLUGIN=<name>"; exit 2; }
 	@python3 scripts/generate_plugin_products.py --template $(PLUGIN)
+
+
+# ── Documentation (delegates to projects/docs/) ──────────────────────
+.PHONY: docs-build docs-check docs-serve docs-deploy
+
+docs-build: ## Build documentation site (delegates to central Docus)
+	$(MAKE) -C ../../docs build
+
+docs-check: ## Validate documentation (links, routes, frontmatter)
+	$(MAKE) -C ../../docs check
+
+docs-serve: ## Serve documentation locally
+	$(MAKE) -C ../../docs serve
+
+docs-deploy: ## Deploy documentation to production
+	$(MAKE) -C ../../docs deploy
+
 
 # ── Info ──────────────────────────────────────────────────────────────────────
 info:

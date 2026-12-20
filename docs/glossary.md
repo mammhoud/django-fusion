@@ -78,8 +78,8 @@ backend (Dramatiq or in-process).
 
 **Job** — a dispatched task invocation with logging (`dispatch_job`).
 
-**MCP router** — a Model Context Protocol surface exposing tools/resources,
-requiring the `bolt` extra.
+**MCP router** — a Django-native Model Context Protocol surface exposing
+tools/resources.
 
 **Plugin** — an optional integration discovered through the plugin catalog
 (`plugins/catalog.py`); each has capabilities and request signals.

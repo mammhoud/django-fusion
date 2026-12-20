@@ -32,11 +32,11 @@ classDiagram
     class APIApplication {
     }
     APISViewMixin <|-- APIApplication
-    class BoltAPIApplication {
-      +mount_on_bolt()
+    class ApiApplication {
+      +mount_on_api()
     }
-    APISViewMixin <|-- BoltAPIApplication
-    Application <|-- BoltAPIApplication
+    APISViewMixin <|-- ApiApplication
+    Application <|-- ApiApplication
     class FusionApiViewset {
       +get_tenant_id()
       +get_queryset()

@@ -17,6 +17,29 @@ write the section for a release you are cutting.
 5. Search your Python for the deprecated imports; replace them, do not silence
    the warning.
 
+## Unreleased — Django-native API router (django-bolt removed)
+
+**Breaking.** The `django-bolt` bridge and its `bolt` extra are removed. The API
+path is Django-native; the full API reference is in
+[DF-019 OpenAPI & filtering](19-openapi-and-filtering.md).
+
+- Replace `from django_fusion.plugins.apis.bolt import build_bolt_api` with
+  `from django_fusion.plugins.apis.router import ApiRouter`; register endpoints
+  with `@api.get(...)` / `@api.post(...)` and mount `api.as_urlpatterns()` in
+  `urlpatterns`. See DF-019 for the `ApiRouter` + `spec_from_router` example.
+- Replace the `bolt` extra with `api` (token auth helpers, pulls `PyJWT`) in
+  your dependencies: `django-fusion[api]`. Optional Rust backends are separate
+  extras: `rust-client` (HTTPX remains the default/correctness baseline) and
+  `rust-server` (Python ASGI remains the reference path).
+- Replace any custom MCP router built on the Bolt bridge with the Django-native
+  routers from `django_fusion.tasks.mcp_router`,
+  `django_fusion.plugins.designer.mcp_router`, or
+  `django_fusion.mcp.fusion_router`. Django sessions, CSRF and permissions
+  remain the authorization authority.
+- Remove any `django_bolt`, `msgspec`, or Bolt-specific settings from your
+  project configuration; verify with
+  `rg -n "django[_-]bolt|BoltAPI|build_bolt_auth" .`.
+
 ## 2.0.x
 
 No consumer action required beyond the usual. Verify the version is consistent:

@@ -3,7 +3,7 @@ from typing import Any
 
 from django import forms
 
-from django_fusion.contrib import ViewProp as viewprop
+from functools import cached_property as viewprop
 
 
 def _collect_elements(parent: Any, container: list[str] | None = None) -> list[str]:

@@ -5,22 +5,22 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db import models
-from django.forms import Form, Widget, ModelForm
-from django.forms.models import modelform_factory
+from django.forms import Form, Widget
 from django.http import HttpRequest, HttpResponse, HttpResponseRedirect
 from django.utils.decorators import method_decorator
 from django.utils.html import format_html
 from django.utils.translation import gettext_lazy as _
 from django.views import generic
 
-from django_fusion.contrib import ViewProp as viewprop
+from functools import cached_property as viewprop
 from django_fusion.contrib import has_object_perm
 
+from django_fusion.fragments.forms.mixins import ModelFormLifecycleMixin
 from django_fusion.fragments.generic.base import FormLayoutMixin
 
 
 @method_decorator(login_required, name="dispatch")
-class CreateModelView(FormLayoutMixin, generic.CreateView):
+class CreateModelView(ModelFormLifecycleMixin, FormLayoutMixin, generic.CreateView):
 	"""
 	View for creating a new model instance.
 
@@ -106,13 +106,7 @@ class CreateModelView(FormLayoutMixin, generic.CreateView):
 		Returns:
 		    Dictionary mapping field names to widget classes or None
 		"""
-		if self.form_widgets is not None:
-			return self.form_widgets
-		elif self.viewset and hasattr(self.viewset, "get_create_form_widgets"):
-			return self.viewset.get_create_form_widgets(self.request)
-		elif self.viewset and hasattr(self.viewset, "get_form_widgets"):
-			return self.viewset.get_form_widgets(self.request)
-		return None
+		return self.resolve_form_widgets(self.request)
 
 	def get_form_class(self) -> type[Form]:
 		"""
@@ -121,47 +115,17 @@ class CreateModelView(FormLayoutMixin, generic.CreateView):
 		Returns:
 		    Form class for creating model instances
 		"""
-		if self.form_class is not None:
-			return self.form_class
-		elif self.viewset and hasattr(self.viewset, "get_create_form_class"):
-			return self.viewset.get_create_form_class(self.request)
-		elif self.viewset and hasattr(self.viewset, "get_form_class"):
-			return self.viewset.get_form_class(self.request)
-		else:
-			return modelform_factory(
-				self.model, form=ModelForm, fields=self.fields, widgets=self.get_form_widgets()
-			)
+		return self.resolve_form_class(self.request, fallback_fields=self.fields, widgets=self.get_form_widgets())
 
 	def get_template_names(self) -> list[str]:
 		"""
 		List of templates for the view.
-
-		If no `self.template_name` defined, uses::
-		     [<app_label>/<model_label>_<suffix>.html,
-		      <app_label>/<model_label>_form.html,
-		      'components/views/form.html']
-
-		Returns:
-		    List of template names to try
 		"""
-		if self.template_name is None:
-			opts = self.model._meta
-			return [
-				f"{opts.app_label}/{opts.model_name}{self.template_name_suffix}.html",
-				f"{opts.app_label}/{opts.model_name}_form.html",
-				"components/views/form.html",
-			]
-		return [self.template_name]
+		return self.resolve_template_names()
 
 	def form_valid(self, form: Form) -> HttpResponseRedirect:
 		"""
 		Process a valid form submission.
-
-		Args:
-		    form: The validated form
-
-		Returns:
-		    Redirect response to success URL
 		"""
 		response = super().form_valid(form)
 		self.message_user()
@@ -170,30 +134,14 @@ class CreateModelView(FormLayoutMixin, generic.CreateView):
 	def get_success_url(self) -> str:
 		"""
 		Get the URL to redirect to after successful form submission.
-
-		Returns:
-		    Success URL string
 		"""
-		if self.viewset and hasattr(self.viewset, "get_success_url"):
-			return self.viewset.get_success_url(self.request, obj=self.object)
-		return "../"
+		return self.resolve_success_url(self.request, obj=self.object)
 
 	def dispatch(self, request: HttpRequest, *args: Any, **kwargs: Any) -> HttpResponse:
 		"""
 		Main entry point for handling requests.
 
 		Checks permissions before processing.
-
-		Args:
-		    request: The current request
-		    *args: Variable length argument list
-		    **kwargs: Arbitrary keyword arguments
-
-		Returns:
-		    HTTP response
-
-		Raises:
-		    PermissionDenied: If user doesn't have permission
 		"""
 		if not self.has_add_permission(request):
 			raise PermissionDenied

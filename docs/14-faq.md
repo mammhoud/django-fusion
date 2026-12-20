@@ -8,9 +8,8 @@
 ### Q: What's the minimum Python version?
 
 A: Python 3.11 (`requires-python = ">=3.11"` in `pyproject.toml`).
-Justified by the `from __future__ import annotations` imports in
-`projects/services.py` and `projects/models.py`, plus PEP 695 generic syntax
-in `projects/cache.py`.
+Justified by the `from __future__ import annotations` imports and PEP 695
+generic syntax used across the package.
 
 ### Q: What's the minimum Django version?
 

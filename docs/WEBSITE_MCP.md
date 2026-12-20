@@ -61,7 +61,7 @@ The MCP tool never applies or deploys the plan.
 Include the existing designer URLs beneath a protected project-owned prefix:
 
 ```python
-path("fusion/mcp/designer/", include("django_fusion.designer.urls")),
+path("fusion/mcp/designer/", include("django_fusion.plugins.designer.urls")),
 ```
 
 The endpoint requires a staff or superuser account. Browser-originated POST

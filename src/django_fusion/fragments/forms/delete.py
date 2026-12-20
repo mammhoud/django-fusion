@@ -13,7 +13,7 @@ from django.utils.html import format_html
 from django.utils.translation import gettext_lazy as _
 from django.views import generic
 
-from django_fusion.contrib import ViewProp as viewprop
+from functools import cached_property as viewprop
 from django_fusion.contrib import has_object_perm
 
 

@@ -5,6 +5,26 @@ All notable changes to django-fusion are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added — adapter integration, Django-native API and optional Rust backends
+
+- Request/response contracts, immutable route and action contracts, and a plugin adapter registry (`routes/contracts.py`, `routes/io_contracts.py`, `routes/route_adapters.py`, `routes/actions.py`, `plugins/adapters.py`, `core/adapters.py`).
+- Django-native API router (`plugins/apis/router.py`) with bearer-token auth helpers (`plugins/apis/auth.py`), `spec_from_router` OpenAPI generation (`plugins/apis/openapi.py`), and Django-native MCP routers.
+- Form lifecycle and formsets, escaped tables, safe HTML attribute rendering with a trusted Alpine registry (`comp/attributes.py`), action dispatch with validation, and query pagination/allowlist helpers.
+- Deterministic workflow engine with read-only trace inspection (`services/workflows.py`), graph export to Mermaid/DOT/JSON (`fragments/analyzer/graph_export.py`), and review-gated designer drafts (`plugins/designer/drafts.py`).
+- HTTP client facade with non-secret metrics (`core/http_client.py`), plus optional Rust backends: outbound client (`rust-client/`, extra `rust-client`) and ASGI transport server (`rust-server/`, extra `rust-server`). HTTPX and standard Python ASGI remain the correctness baseline.
+- Live-Rust-server conformance suite (`tests/test_asgi_server_contract.py`): `TestRustServerConformance` enabled against a live subprocess server, `TestPythonBridgeContract` for the Python bridge contract, and `ServerLaunchConfig` bounded defaults.
+- CI wheel build job (`.github/workflows/rust-server-wheels.yml`): cross-platform maturin builds and import smoke tests for the optional `rust-server` extension.
+
+### Changed
+
+- API action validation, CSRF and permissions are enforced by Django; request limits and typed error responses flow through the shared request/response adapters.
+
+### Removed
+
+- The `django-bolt` API bridge, `plugins/apis/bolt.py`, and the `bolt` extra. Use the Django-native API router; the `api` extra installs `PyJWT` for the token auth helpers.
+
 ## [2.0.2] — 2026-09-28
 
 > **Version note.** This release jumps to `2.0.2`. The `1.x` line and
@@ -302,10 +322,7 @@ resolve, and `tests/test_docs_links.py` keeps them resolving.
 
 ### Changed
 
-- **Designer moved to plugins.** `django_fusion.designer` is now a backward-
-  compatible shim; canonical imports live at `django_fusion.plugins.designer`.
-  All handlers, tools, views, and URLs were copied to the new location with
-  forward-import shims left in the old package. No public API breakage.
+- **Designer moved to plugins.** `django_fusion.designer` backward-compat shim removed; canonical imports live at `django_fusion.plugins.designer`. All handlers, tools, views, and URLs were copied to the new location. Projects must import from `django_fusion.plugins.designer` instead of `django_fusion.designer`.
 - **Designer is project-generic.** Hardcoded project enums
   (`["precis-landing", "precis", "operit"]`) were removed from `tools.py` and
   `website.py`. The `project` field is now `{"type": "string", "minLength": 1}`

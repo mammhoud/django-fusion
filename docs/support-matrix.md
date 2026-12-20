@@ -25,8 +25,10 @@ keep working without it.
 | `webpack` | `django-webpack-loader>=3.2.3` | `{% render_bundle %}`, webpack manifest reads |
 | `tables` | `django-tables2>=2.7` | Tables2 adapter |
 | `auth` | `django-allauth>=65` | allauth integration (`contrib.auth`) |
-| `bolt` | `django-bolt`, `msgspec`, `PyJWT` (Python 3.12+) | Data-API bridge, MCP routers |
+| `api` | `PyJWT>=2.8` | Django-native API router auth helpers, token users, OpenAPI spec |
 | `tasks` | `dramatiq[redis]`, `apscheduler` | Task backends and scheduling |
+| `rust-client` | `httpx>=0.27` | Optional Rust outbound HTTP client backend (HTTPX remains the correctness baseline) |
+| `rust-server` | — (Python side, compiled binary separate) | Optional Rust ASGI transport server launcher contract; wheel builds verified in `.github/workflows/rust-server-wheels.yml` |
 | `test` | `pytest`, `pytest-django`, `pytest-cov`, `hypothesis` | Test suite |
 | `dev` | `build`, `twine`, `ruff`, `test` deps | Release tooling |
 
@@ -52,8 +54,9 @@ The library itself needs none. Features that need a service:
 
 - The CI matrix is the contract. Adding a classifier without adding a matrix entry
   is a documentation bug, not a support promise.
-- The `bolt` extra is Python 3.12+ because `django-bolt` is; a 3.11 install must
-  still import `django_fusion` cleanly.
+- The `api` extra only pulls `PyJWT`; the router, schemas and MCP routers work on
+  Python 3.11 without native dependencies. The optional Rust backends ship as
+  separate crates and never gate a base install.
 - Wagtail is a hard dependency today, so every install pulls it even for a
   non-Wagtail Django project. That is tracked, not fixed.
 
@@ -67,5 +70,5 @@ The library itself needs none. Features that need a service:
 | Symptom | Cause | Fix |
 |---|---|---|
 | `ImportError` on a clean install | a module imported an extra at import time | guard the import and degrade to a skip |
-| Works on 3.12, fails on 3.11 | `django-bolt` was imported unguarded | keep it behind the `bolt` extra |
+| Rust backend missing | the optional native wheel or binary is not installed | the Python HTTPX/ASGI path is the baseline; the adapter reports unavailable and callers fall back |
 | Wagtail upgrade breaks tests | Wagtail is unpinned | pin the minor and add it to the matrix |

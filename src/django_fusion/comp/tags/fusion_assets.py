@@ -76,44 +76,135 @@ def _resolve_entries_for_stacks(
         default_stacks=default_stacks,
     )
 
-    # Convert to legacy format for backward compatibility
+    # Return full v2 format with AssetEntry metadata
     resolved_assets = resolver.to_resolved_assets(result.entries)
-    return resolved_assets.to_legacy_format()
+    return resolved_assets.to_dict()
 
 
-def _render_top_assets(top: dict[str, list[str]]) -> str:
-    """Render top assets from legacy format (expects top section directly)."""
+def _render_top_assets(top: dict[str, list[dict[str, Any]]]) -> str:
+    """Render top assets from v2 format (expects list of AssetEntry dicts per bucket)."""
     parts: list[str] = []
 
-    for url in top.get("preconnect", []):
-        parts.append(format_html('<link rel="preconnect" href="{}" crossorigin>', url))
+    for entry in top.get("preconnect", []):
+        url = entry.get("url", "")
+        crossorigin = entry.get("crossorigin", "anonymous")
+        integrity = entry.get("integrity")
+        fetchpriority = entry.get("fetchpriority")
+        attrs = []
+        if integrity:
+            attrs.append(f'integrity="{integrity}"')
+        if crossorigin:
+            attrs.append(f'crossorigin="{crossorigin}"')
+        if fetchpriority:
+            attrs.append(f'fetchpriority="{fetchpriority}"')
+        attr_str = " " + " ".join(attrs) if attrs else ""
+        parts.append(format_html('<link rel="preconnect" href="{}"{}>', url, mark_safe(attr_str)))
 
-    for url in top.get("fonts", []):
+    for entry in top.get("fonts", []):
+        url = entry.get("url", "")
+        integrity = entry.get("integrity")
+        crossorigin = entry.get("crossorigin")
+        fetchpriority = entry.get("fetchpriority")
+        attrs = []
+        if integrity:
+            attrs.append(f'integrity="{integrity}"')
+        if crossorigin:
+            attrs.append(f'crossorigin="{crossorigin}"')
+        if fetchpriority:
+            attrs.append(f'fetchpriority="{fetchpriority}"')
+        attr_str = " " + " ".join(attrs) if attrs else ""
         parts.append(format_html(
-            '<link rel="stylesheet" href="{}" media="print" onload="this.media=\'all\'">', url
+            "<link rel=\"stylesheet\" href=\"{}\" media=\"print\" onload=\"this.media='all'\"{}>", url, mark_safe(attr_str)
         ))
 
-    for url in top.get("css", []):
-        parts.append(format_html('<link rel="stylesheet" href="{}">', url))
+    for entry in top.get("css", []):
+        url = entry.get("url", "")
+        integrity = entry.get("integrity")
+        crossorigin = entry.get("crossorigin")
+        nonce = entry.get("nonce")
+        fetchpriority = entry.get("fetchpriority")
+        attrs = []
+        if integrity:
+            attrs.append(f'integrity="{integrity}"')
+        if crossorigin:
+            attrs.append(f'crossorigin="{crossorigin}"')
+        if nonce:
+            attrs.append(f'nonce="{nonce}"')
+        if fetchpriority:
+            attrs.append(f'fetchpriority="{fetchpriority}"')
+        attr_str = " " + " ".join(attrs) if attrs else ""
+        parts.append(format_html('<link rel="stylesheet" href="{}"{}>', url, mark_safe(attr_str)))
 
-    for css in top.get("inline_css", []):
-        parts.append(format_html("<style>{}</style>", mark_safe(css)))
+    for entry in top.get("inline_css", []):
+        css = entry.get("url", "")
+        nonce = entry.get("nonce")
+        attrs = []
+        if nonce:
+            attrs.append(f'nonce="{nonce}"')
+        attr_str = " " + " ".join(attrs) if attrs else ""
+        parts.append(format_html("<style{}>{}</style>", mark_safe(attr_str), mark_safe(css)))
 
     return mark_safe("\n".join(parts))
 
-
-def _render_bottom_assets(bottom: dict[str, list[str]]) -> str:
-    """Render bottom assets from legacy format (expects bottom section directly)."""
+def _render_bottom_assets(bottom: dict[str, list[dict[str, Any]]]) -> str:
+    """Render bottom assets from v2 format (expects list of AssetEntry dicts per bucket)."""
     parts: list[str] = []
 
-    for url in bottom.get("js", []):
-        parts.append(format_html('<script src="{}" defer></script>', url))
+    for entry in bottom.get("js", []):
+        url = entry.get("url", "")
+        integrity = entry.get("integrity")
+        crossorigin = entry.get("crossorigin")
+        nonce = entry.get("nonce")
+        defer = entry.get("defer", True)
+        async_attr = entry.get("async_attr", False)
+        module = entry.get("module", False)
+        nomodule = entry.get("nomodule", False)
+        fetchpriority = entry.get("fetchpriority")
+        attrs = []
+        if integrity:
+            attrs.append(f'integrity="{integrity}"')
+        if crossorigin:
+            attrs.append(f'crossorigin="{crossorigin}"')
+        if nonce:
+            attrs.append(f'nonce="{nonce}"')
+        if defer:
+            attrs.append("defer")
+        if async_attr:
+            attrs.append("async")
+        if module:
+            attrs.append('type="module"')
+        if nomodule:
+            attrs.append("nomodule")
+        if fetchpriority:
+            attrs.append(f'fetchpriority="{fetchpriority}"')
+        attr_str = " " + " ".join(attrs) if attrs else ""
+        parts.append(format_html('<script src="{}"{}>', url, mark_safe(attr_str)))
 
-    for js in bottom.get("inline_js", []):
-        parts.append(format_html("<script>{}</script>", mark_safe(js)))
+    for entry in bottom.get("inline_js", []):
+        js = entry.get("url", "")
+        nonce = entry.get("nonce")
+        attrs = []
+        if nonce:
+            attrs.append(f'nonce="{nonce}"')
+        attr_str = " " + " ".join(attrs) if attrs else ""
+        parts.append(format_html("<script{}>{}</script>", mark_safe(attr_str), mark_safe(js)))
+
+    for entry in bottom.get("modulepreload", []):
+        url = entry.get("url", "")
+        integrity = entry.get("integrity")
+        crossorigin = entry.get("crossorigin")
+        fetchpriority = entry.get("fetchpriority")
+        attrs = []
+        if integrity:
+            attrs.append(f'integrity="{integrity}"')
+        if crossorigin:
+            attrs.append(f'crossorigin="{crossorigin}"')
+        if fetchpriority:
+            attrs.append(f'fetchpriority="{fetchpriority}"')
+        attr_str = " " + " ".join(attrs) if attrs else ""
+        parts.append(format_html('<link rel="modulepreload" href="{}"{}>', url, mark_safe(attr_str)))
 
     return mark_safe("\n".join(parts))
-
 
 @register.simple_tag(takes_context=True)
 def fusion_top_assets(context=None, stacks: str = "") -> str:
@@ -146,10 +237,14 @@ def fusion_top_assets(context=None, stacks: str = "") -> str:
         if entries:
             return _render_top_assets(entries)
 
-    # Fallback to legacy v1 behavior
+    # Fallback to legacy v1 behavior - convert to v2 format
     config = _get_assets_config()
     top = config.get("top", {})
-    return _render_top_assets(top)
+    # Convert legacy URL lists to v2 entry dicts
+    v2_top = {}
+    for bucket, urls in top.items():
+        v2_top[bucket] = [{"url": u} for u in urls]
+    return _render_top_assets(v2_top)
 
 
 @register.simple_tag(takes_context=True)
@@ -182,7 +277,11 @@ def fusion_bottom_assets(context=None, stacks: str = "") -> str:
 
     config = _get_assets_config()
     bottom = config.get("bottom", {})
-    return _render_bottom_assets(bottom)
+    # Convert legacy URL lists to v2 entry dicts
+    v2_bottom = {}
+    for bucket, urls in bottom.items():
+        v2_bottom[bucket] = [{"url": u} for u in urls]
+    return _render_bottom_assets(v2_bottom)
 
 
 @register.simple_tag

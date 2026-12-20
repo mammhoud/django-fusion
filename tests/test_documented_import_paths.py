@@ -74,6 +74,24 @@ DOCUMENTED_PATHS: list[tuple[str, str | None]] = [
     ("django_fusion.builder", None),
     ("django_fusion.template_fields", None),
     ("django_fusion.contrib", None),
+    # Adapter contracts and Django-native API
+    ("django_fusion.routes.contracts", "ViewSpec"),
+    ("django_fusion.routes.contracts", "ActionSpec"),
+    ("django_fusion.routes.contracts", "AdapterSpec"),
+    ("django_fusion.routes.route_adapters", "register_default_adapters"),
+    ("django_fusion.core.adapters", "DjangoRequestAdapter"),
+    ("django_fusion.plugins.apis.router", "ApiRouter"),
+    ("django_fusion.plugins.apis.auth", "DjangoPermissionAdapter"),
+    ("django_fusion.plugins.apis.viewsets", "FusionApiViewset"),
+    ("django_fusion.plugins.apis.openapi", "spec_from_router"),
+    # HTTP client, optional Rust backends, workflows, graphs, Designer
+    ("django_fusion.core.http_client", "Client"),
+    ("django_fusion.core.http_client", "HttpxBackend"),
+    ("django_fusion.core.http_client_rust", "RustHttpBackend"),
+    ("django_fusion.core.asgi_server", "PythonAsgiBridge"),
+    ("django_fusion.services.workflows", "WorkflowEngine"),
+    ("django_fusion.fragments.analyzer.graph_export", "ComponentGraph"),
+    ("django_fusion.plugins.designer.drafts", "generate_view_draft"),
 ]
 
 
@@ -94,10 +112,10 @@ def test_assets_urls_are_importable():
 def test_optional_integrations_are_not_required_by_a_base_install():
     """Optional extras must not be pulled in by importing the base package.
 
-    ``django_fusion.mcp`` and ``django_fusion.plugins.apis`` need the ``bolt``
-    extra. They are allowed to fail on a base install -- but that failure must be
-    an ImportError naming the missing dependency, never a hard import of the
-    base package itself.
+    Optional helpers (for example API token signing in `plugins.apis.auth`)
+    may need their matching extra. They are allowed to fail on a base install
+    -- but that failure must be an ImportError naming the missing dependency,
+    never a hard import of the base package itself.
     """
     import django_fusion
 

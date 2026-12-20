@@ -27,7 +27,7 @@ Include the URLs in the owning project's URL configuration:
 from django.urls import include, path
 
 urlpatterns = [
-    path("fusion/mcp/designer/", include("django_fusion.designer.urls")),
+    path("fusion/mcp/designer/", include("django_fusion.plugins.designer.urls")),
 ]
 ```
 

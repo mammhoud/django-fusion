@@ -7,7 +7,8 @@
 >
 > **There is no `django_fusion.wagtail` package in this checkout**, and
 > `pyproject.toml` declares no `wagtail` extra (extras: `test`, `dev`,
-> `webpack`, `bolt`, `tables`, `tasks`, `auth`). Earlier revisions of this page
+> `webpack`, `api`, `tables`, `tasks`, `auth`, `rust-client`, `rust-server`).
+> Earlier revisions of this page
 > documented `django_fusion.wagtail.{blocks,snippets,viewsets}` — those module
 > paths never resolved. The real surface is the four modules above.
 >
@@ -82,8 +83,8 @@ class CallToActionBlock(StructBlock):
 > Corrected 2026-09-22: this page previously listed `TimelineItemBlock` and
 > `SkillBlock` as the bundled blocks. Neither is defined in the library —
 > `TimelineItemBlock` appears nowhere in the checkout, and `SkillBlock` is a
-> product-level block (`projects/platforms/Clients/platform/backend/apps/domain/blocks/profile/details.py`),
-> not a library one.
+> product-level block defined by a consuming application (for example
+> `your_project/apps/domain/blocks/profile/details.py`), not a library one.
 
 ### Wire it into a page
 

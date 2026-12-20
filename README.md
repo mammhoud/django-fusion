@@ -51,7 +51,9 @@ Optional extras — each is a real, separately installable integration:
 
 | Extra | Adds | For |
 |---|---|---|
-| `django-fusion[bolt]` | `django-bolt`, `msgspec`, `PyJWT` | `django_fusion.plugins.apis`, `django_fusion.mcp` |
+| `django-fusion[api]` | `PyJWT` | Django-native API auth token helpers |
+| `django-fusion[rust-client]` | `httpx` (+ compiled `django_fusion_rust_client` wheel) | optional Rust reqwest outbound client backend |
+| `django-fusion[rust-server]` | (compiled `django_fusion_rust_server`) | optional Rust Hyper/Tokio ASGI server backend |
 | `django-fusion[tables]` | `django-tables2` | the django-tables2 adapter |
 | `django-fusion[auth]` | `django-allauth` | allauth adapters and social signup |
 | `django-fusion[webpack]` | `django-webpack-loader` | `{% render_bundle %}` integration |

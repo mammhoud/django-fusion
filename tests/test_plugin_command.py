@@ -499,7 +499,7 @@ class TestPluginCommand:
     @pytest.mark.parametrize(
         ("module", "expected"),
         [
-            ("django_fusion.plugins.robyn", "external"),
+            ("django_fusion.plugins.robyn", None),  # external dep (robyn) is installed in this env
             ("django_fusion.plugins.no_such_module", "broken"),
         ],
     )

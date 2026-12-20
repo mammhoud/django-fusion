@@ -1,8 +1,8 @@
 """Canonical asset manifest API for django-fusion.
 
 The implementation lives in :mod:`django_fusion.core.assets.views` so the
-same configuration is shared by Django URL routes, template tags, and the
-optional Bolt API integration.
+same configuration is shared by Django URL views, template tags, and the
+asset manifest API.
 """
 
 from .views import (

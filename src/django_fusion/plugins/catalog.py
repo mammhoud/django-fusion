@@ -112,11 +112,11 @@ PLUGIN_CATALOG: dict[str, PluginSpec] = {
     ),
     "django_fusion.plugins.apis": PluginSpec(
         name="django_fusion.plugins.apis",
-        capabilities=frozenset({"api", "schemas", "serialization", "bolt"}),
-        signals=frozenset({"api-request", "fragment-request"}),
+        capabilities=frozenset({"api", "schemas", "serialization", "openapi", "django-api"}),
+        signals=frozenset({"api-request"}),
         description=(
-            "Typed API helpers: pydantic-style schema registry, model↔schema "
-            "mapping and optional Rust-backed Bolt route generation."
+            "Django-native API helpers: router, schema registry, model↔schema "
+            "mapping, auth/permission adapters, and OpenAPI generation."
         ),
     ),
     "django_fusion.plugins.webpack": PluginSpec(

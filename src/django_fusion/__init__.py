@@ -55,15 +55,14 @@ django_fusion.management     Management commands, handlers, filters, managers, u
 django_fusion.tasks          Broker-agnostic background tasks (Dramatiq, in-process).
 django_fusion.site           Site-level authentication mixins.
 django_fusion.plugins        Optional integrations (loaded on demand).
-  .apis                    django-bolt API bridge (extra: ``bolt``).
+  .apis                    Django-native API router/auth/OpenAPI.
   .designer                Interactive UI designer tools and MCP router.
   .htmx / .unpoly          Fragment-detection integration hooks.
   .webpack                 django-webpack-loader glue (extra: ``webpack``).
   .debug_tools             Development diagnostics.
 django_fusion.builder        Landing builder: Wagtail page assembly and themes.
 django_fusion.template_fields Sandboxed dynamic template field engine.
-django_fusion.mcp            Reusable FastAPI/MCP routers for Fusion servers.
-                             Requires the optional ``bolt`` extra.
+django_fusion.mcp            Reusable Django-native MCP routers for Fusion servers.
 django_fusion.contrib        Admin, cache, privacy, and utility extensions.
 
 Canonical import paths
@@ -84,7 +83,7 @@ Settings:     from django_fusion.config.conf import resolve_render_mode_setting
 Render mode:  from django_fusion.routes.rendering.render_mode import resolve_render_mode
 
 Optional integrations (install the matching extra first):
-  ``django_fusion.plugins.apis`` and ``django_fusion.mcp`` -> ``django-fusion[bolt]``
+  ``django_fusion.plugins.apis`` token helpers (PyJWT)     -> ``django-fusion[api]``
   ``django_fusion.plugins.webpack``                        -> ``django-fusion[webpack]``
   ``django_fusion.contrib.auth`` allauth integration       -> ``django-fusion[auth]``
   django-tables2 adapter                                   -> ``django-fusion[tables]``

@@ -105,7 +105,7 @@ class FusionApiViewset(View, APISViewMixin):
     tenant_field: str | None = "workspace_id"
     tenant_resolver: Callable[[HttpRequest], Any] | None = None
 
-    # Query-surface configuration (mirrors django-bolt's declarative query
+    # Query-surface configuration (declarative query
     # parameters so a single viewset can expose filters without hand-writing
     # per-resource filtering logic).
     #
@@ -199,7 +199,7 @@ class FusionApiViewset(View, APISViewMixin):
         """Resolve ``?limit=`` / ``?page=`` / ``?offset=`` into slice bounds.
 
         Supports both page-style (``page``/``limit``) and offset-style
-        (``offset``/``limit``) navigation, mirroring django-bolt's query
+        (``offset``/``limit``) navigation, mirroring common query
         parameter conventions.
         """
         try:

@@ -179,3 +179,92 @@ from django_fusion.comp.cache import (
 |--------|------|
 | `ComponentMapCache` | Maps component names → template paths. |
 | `get_component_map_cache()` | Singleton accessor. Returns the active cache instance. |
+
+## Adapter contracts — `django_fusion.routes.contracts` + `route_adapters`
+
+```python
+from django_fusion.routes.contracts import (
+    ActionSpec, AdapterCapabilities, AdapterSpec, ViewSpec,
+)
+from django_fusion.routes.route_adapters import (
+    API_ADAPTER, COMPONENT_ADAPTER, FORMS_ADAPTER, TABLES_ADAPTER,
+    UI_VIEWSET_ADAPTER, register_default_adapters,
+)
+from django_fusion.core.adapters import DjangoRequestAdapter, DjangoResponseAdapter
+from django_fusion.plugins.adapters import AdapterRegistry
+```
+
+`ViewSpec`, `ActionSpec` and `AdapterSpec` are the shared runtime contracts.
+UI viewsets, forms, tables, components and the Django-native API are distinct
+adapters; `DjangoRequestAdapter`/`DjangoResponseAdapter` convert between Django
+request/response objects and the transport-neutral `routes.io_contracts`.
+
+## API plugin — `django_fusion.plugins.apis`
+
+```python
+from django_fusion.plugins.apis.router import ApiRouter, ApiError
+from django_fusion.plugins.apis.auth import (
+    DjangoBearerAuthentication, DjangoPermissionAdapter,
+    verify_token_user, verify_request_user,
+)
+from django_fusion.plugins.apis.viewsets import (
+    FusionApiViewset, mount_api_viewsets, register_api_viewset,
+)
+from django_fusion.plugins.apis.openapi import (
+    OpenAPISpec, spec_from_router, openapi_json, openapi_docs,
+)
+```
+
+`ApiRouter` is the Django-native router (mounted with `router.as_urlpatterns()`
+through the normal Django URL resolver). Token helpers need the `api` extra
+(`PyJWT`). `FusionApiViewset` provides declarative JSON CRUD with field
+allowlists, tenant scoping and bounded pagination; `ApiRouter` auth hooks and
+`DjangoPermissionAdapter` enforce server-side authentication/permissions.
+See [DF-019 OpenAPI & filtering](19-openapi-and-filtering.md).
+
+## HTTP client — `django_fusion.core.http_client`
+
+```python
+from django_fusion.core.http_client import (
+    Client, HttpBackend, HttpxBackend, Response,
+    HttpClientError, HttpClientTimeoutError, HttpClientConnectionError,
+)
+from django_fusion.core.http_client_rust import RustHttpBackend, is_rust_backend_available
+```
+
+`Client` is a bounded Requests-inspired facade with explicit lifecycle
+(`close()`, `aclose()`, context managers), timeouts, redirect policy, response
+size limits, structured errors and opt-in retries limited to safe methods. The
+HTTPX backend is optional (`httpx`); `RustHttpBackend` uses the optional
+`django_fusion_rust_client` wheel (`rust-client` extra).
+
+## Rust ASGI server launcher — `django_fusion.core.asgi_server`
+
+```python
+from django_fusion.core.asgi_server import (
+    PythonAsgiBridge, ServerLaunchConfig,
+    RustServerUnavailableError, is_rust_server_available, launch,
+)
+```
+
+`launch(ServerLaunchConfig(), asgi_app=...)` starts the optional compiled
+`django_fusion_rust_server` extension when installed and raises
+`RustServerUnavailableError` otherwise. Standard Python ASGI servers
+(uvicorn/daphne) remain the reference deployment path.
+
+## Workflows, graphs and Designer — `django_fusion.services` + analyzers
+
+```python
+from django_fusion.services.workflows import WorkflowEngine, WorkflowNode
+from django_fusion.fragments.analyzer.graph_export import (
+    ComponentGraph, graph_from_views, export_graph,
+)
+from django_fusion.plugins.designer.drafts import (
+    generate_view_draft, generate_form_draft, generate_table_draft,
+    generate_workflow_draft,
+)
+```
+
+`WorkflowEngine` runs deterministic DAG pipelines with validation, node limits,
+transactions, idempotency and trace events. Graphs are read-only projections
+(`mermaid`, `dot`, `json`); Designer drafts are marked `requires_review=True`.

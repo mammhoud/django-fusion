@@ -1,0 +1,86 @@
+# rust-client-wheels.yml — cross-platform build + install check for the
+# optional Rust reqwest outbound client backend (follow-up PL-194).
+#
+# This workflow is additive: it does NOT change the core library CI (ci.yml)
+# and does not gate releases. It verifies that the `rust-client` extension
+# builds on every supported platform and that the produced wheel installs and
+# imports cleanly. The Python HTTPX backend remains the correctness baseline;
+# a failure here downgrades the Rust backend to "unavailable" (the Python
+# adapter raises RustBackendUnavailableError and callers fall back).
+
+name: rust-client-wheels
+
+on:
+  push:
+    branches: [generic, main]
+    paths:
+      - "rust-client/**"
+      - ".github/workflows/rust-client-wheels.yml"
+  pull_request:
+    paths:
+      - "rust-client/**"
+      - ".github/workflows/rust-client-wheels.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-wheels:
+    name: ${{ matrix.target }} (py3.11–3.13)
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+          - os: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+          - os: macos-13
+            target: x86_64-apple-darwin
+          - os: macos-latest
+            target: aarch64-apple-darwin
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+    defaults:
+      run:
+        working-directory: rust-client
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Build wheels (maturin)
+        uses: PyO3/maturin-action@v1
+        with:
+          target: ${{ matrix.target }}
+          args: --release --out dist --interpreter 3.11 3.12 3.13
+          manylinux: auto
+
+      - name: Install + import smoke test
+        shell: bash
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install maturin
+          # Install the freshly built wheel for the running interpreter and
+          # verify it imports and reports its version/ping.
+          python -m pip install --find-links dist --no-index --no-deps \
+            django_fusion_rust_client || python -m pip install --find-links dist django_fusion_rust_client
+          python -c "import django_fusion_rust_client as m; print('version', m.__version__); assert m.ping() == 'pong'"
+
+      - name: Upload wheel artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: rust-client-${{ matrix.target }}
+          path: rust-client/dist/*.whl
+          if-no-files-found: warn

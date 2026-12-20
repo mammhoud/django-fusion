@@ -1,19 +1,6 @@
 """django-fusion MCP integration package.
 
-Provides django-bolt routers and prompt catalog utilities that any project
-can mount into its own ``BoltAPI`` MCP server. The Kilo MCP server
-(``.agents/mcp/mcp_server.py``) imports from here rather than containing its
-own designer, info, and prompt logic.
-
-Usage::
-
-    from django_bolt import BoltAPI
-    from django_fusion.mcp import FusionMCPRouter
-    from django_fusion.plugins.designer.mcp_router import DesignerMCPRouter
-
-    api = BoltAPI()
-    FusionMCPRouter.register(api)
-    DesignerMCPRouter.register(api)
+Provides Django-native MCP router and prompt catalog utilities.
 """
 
 from __future__ import annotations

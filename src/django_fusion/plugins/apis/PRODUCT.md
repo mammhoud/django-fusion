@@ -1,9 +1,9 @@
 ---
 id: plugin.apis
 title: Typed API Helpers
-summary: Typed API helpers — schema registry, model-to-schema mapping, OpenAPI output, and an optional Bolt (Rust-backed) route bridge.
-capabilities: [api, bolt, schemas, serialization]
-signals: [api-request, fragment-request]
+summary: Typed API helpers — schema registry, model-to-schema mapping, OpenAPI output, and a Django-native API router.
+capabilities: [api, django-api, schemas, serialization, openapi]
+signals: [api-request]
 requires: []
 provides: [api, schemas]
 surface: first-party
@@ -17,10 +17,7 @@ evidence:
     what: Viewset integration that exposes the same resource on both roads.
   - path: libs/django-fusion/src/django_fusion/plugins/apis/openapi.py
     what: OpenAPI document generation from the registered schemas.
-  - path: libs/django-fusion/src/django_fusion/plugins/apis/bolt.py
-    what: The django-bolt bridge (optional dependency) that mounts viewsets as Rust-backed routes.
 limits:
-  - "The Bolt road needs `django-bolt`, which the library declares only for Python 3.12+, and it must be installed separately (`django-fusion[bolt]`). Without it only the Django road exists."
   - "Does not generate client SDKs."
   - "Does not own authentication: `auth.py` provides the integrations, but the site's auth configuration decides who may call what."
   - "Does not version APIs — versioning is a routing decision per site."
@@ -37,7 +34,8 @@ limits:
 - Serves the **same** resource on two roads: an HTML fragment (render-first) or a
   JSON payload (data mode), chosen by the request.
 - Emits an OpenAPI document from the registered schemas.
-- Optionally bridges viewsets to django-bolt's Rust-backed routes.
+- Provides a Django-native API router and OpenAPI generation on Django's own
+  request/response cycle.
 
 ## What it does not do
 

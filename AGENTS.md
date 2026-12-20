@@ -19,8 +19,9 @@ a standalone package. It has no knowledge of a surrounding workspace.
 - Shared abstract model bases, mixins, and service-layer primitives
 - Render-mode resolution, health checks, and asset-manifest contracts
 - Wagtail-aware viewsets, blocks, and snippets
-- Optional integrations: django-bolt API bridge, django-tables2, allauth,
-  django-webpack-loader, an interactive designer, and MCP routers
+- Optional integrations: a Django-native API router (auth/OpenAPI), django-tables2,
+  allauth, django-webpack-loader, an interactive designer, MCP routers, and
+  optional Rust outbound-client / ASGI-server backends
 
 **Framework changes belong here.** Product branding, page content, concrete
 models, migrations, and API contracts belong to the consuming project.
@@ -43,7 +44,7 @@ libs/django-fusion/
 │   ├── plugins/              # optional integrations (apis, designer, htmx, ...)
 │   ├── builder/              # landing builder: page assembly, themes, styles
 │   ├── template_fields/      # sandboxed dynamic template field engine
-│   ├── mcp/                  # MCP routers (requires the bolt extra)
+│   ├── mcp/                  # Django-native MCP routers
 │   ├── contrib/              # admin, privacy, cache, utility extensions
 │   ├── assets/               # SCSS/JS source for the webpack bundle
 │   └── templates/            # framework templates and components

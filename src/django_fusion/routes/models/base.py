@@ -1,7 +1,7 @@
 from django.urls import path
 
 from django_fusion.contrib import DEFAULT, has_object_perm
-from django_fusion.contrib import ViewProp as viewprop
+from functools import cached_property as viewprop
 from ..core.base import Viewset
 from django_fusion.fragments.generic.list import ListModelView
 
