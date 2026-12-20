@@ -14,13 +14,17 @@ contrib.utils           Miscellaneous shared utility functions.
 from __future__ import annotations
 
 import re
-from functools import cached_property
 
-# ── Backward-compat aliases ─────────────────────────────────────────────────
-ViewProp = cached_property
+# ── Re-export shared view/mixin primitives from framework internals ───────────
+# ``django_fusion.contrib`` is the public entry point for shared mixins and
+# view bases. ``ComponentViews`` (FragmentHandlerMixin + TemplateView) and
+# ``NotificationMixin`` live in the routes layer but are re-exported here so
+# product code can import them from a single stable location.
+from django_fusion.routes.http.notifications import NotificationMixin  # noqa: F401
+from django_fusion.routes.pages.handler import ComponentViews  # noqa: F401
 
 
-# ── Utility functions (re-exported from django_fusion.routes) ──────────────────
+# ── Utility functions ─────────────────────────────────────────────────
 
 def camel_case_to_underscore(name: str) -> str:
     """Convert CamelCase to underscore_case.
@@ -117,29 +121,12 @@ def get_object_data(obj) -> dict:
     }
 
 
-# ── Lazy class re-exports (avoid circular imports during init) ──────────────
-def __getattr__(name: str):
-    _lazy_site_classes = {"ComponentViews", "NotificationMixin", "PageHandler"}
-
-    if name in _lazy_site_classes:
-        if name == "NotificationMixin":
-            from django_fusion.routes.http.notifications import NotificationMixin
-            return NotificationMixin
-        elif name == "ComponentViews":
-            from django_fusion.routes.pages.handler import ComponentViews
-            return ComponentViews
-        elif name == "PageHandler":
-            from django_fusion.routes.pages.handler import PageHandler
-            return PageHandler
-
-    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
-
-
 # ── Public API ──────────────────────────────────────────────────────────────
 
 __all__ = [
+    "ComponentViews",
     "DEFAULT",
-    "ViewProp",
+    "NotificationMixin",
     "camel_case_to_title",
     "camel_case_to_underscore",
     "first_not_default",
@@ -147,8 +134,4 @@ __all__ = [
     "has_object_perm",
     "list_path_components",
     "strip_suffixes",
-    # Lazy-imported classes (available at runtime, not during module init):
-    "ComponentViews",
-    "NotificationMixin",
-    "PageHandler",
 ]

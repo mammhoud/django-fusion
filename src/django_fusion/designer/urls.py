@@ -1,2 +1,5 @@
-"""Backward-compat shim."""
-from django_fusion.plugins.designer.urls import *  # noqa: F401,F403
+"""Designer URL patterns (stub)."""
+
+from django.urls import path
+
+urlpatterns = []
