@@ -15,7 +15,7 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 - Deterministic workflow engine with read-only trace inspection (`services/workflows.py`), graph export to Mermaid/DOT/JSON (`fragments/analyzer/graph_export.py`), and review-gated designer drafts (`plugins/designer/drafts.py`).
 - HTTP client facade with non-secret metrics (`core/http_client.py`), plus optional Rust backends: outbound client (`rust-client/`, extra `rust-client`) and ASGI transport server (`rust-server/`, extra `rust-server`). HTTPX and standard Python ASGI remain the correctness baseline.
 - Live-Rust-server conformance suite (`tests/test_asgi_server_contract.py`): `TestRustServerConformance` enabled against a live subprocess server, `TestPythonBridgeContract` for the Python bridge contract, and `ServerLaunchConfig` bounded defaults.
-- CI wheel build job (`.github/workflows/rust-server-wheels.yml`): cross-platform maturin builds and import smoke tests for the optional `rust-server` extension.
+- CI wheel build job (`.github/workflows/rust-server-wheels.yml`): cross-platform maturin builds, import smoke tests, and an HTTP/1.1 conformance run against the built `rust-server` wheel.
 
 ### Changed
 

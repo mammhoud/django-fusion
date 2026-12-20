@@ -84,3 +84,36 @@ jobs:
           name: rust-server-${{ matrix.target }}
           path: rust-server/dist/*.whl
           if-no-files-found: warn
+
+  conformance:
+    name: conformance (HTTP/1.1 suite vs built wheel)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      # Build the rust-server wheel for this runner's platform so the conformance
+      # suite exercises a real compiled extension (not the skipped path).
+      - name: Build rust-server wheel (maturin)
+        uses: PyO3/maturin-action@v1
+        with:
+          working-directory: rust-server
+          args: --release --out dist --interpreter 3.11
+          manylinux: auto
+
+      - name: Install django-fusion + rust-server wheel
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[test]"
+          python -m pip install --find-links rust-server/dist --no-index --no-deps django_fusion_rust_server
+
+      - name: Run HTTP/1.1 conformance suite
+        run: python -m pytest tests/test_asgi_server_contract.py::TestRustServerConformance -v

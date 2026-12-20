@@ -20,6 +20,11 @@ from typing import Any
 
 _RUST_MODULE = "django_fusion_rust_server"
 
+# The live PyO3 `ServerState` of the most recently launched Rust server, so
+# `get_rust_server_metrics()` can be polled without re-plumbing the handle
+# (PL-007). `None` when no Rust server has been launched.
+_ACTIVE_RUST_STATE: Any = None
+
 
 class RustServerUnavailableError(RuntimeError):
     """Raised when the compiled Rust ASGI server extension is not available."""
@@ -51,6 +56,14 @@ class ServerHandle:
         except Exception:
             pass
         self._thread.join(timeout=5.0)
+
+    def get_metrics(self) -> dict | None:
+        """Return live Rust-server metrics from the attached server state.
+
+        Degrades to :data:`None` when the compiled extension is not available
+        or `rust.get_metrics` cannot be called.
+        """
+        return get_rust_server_metrics(self._state)
 
 
 def is_rust_server_available() -> bool:
@@ -111,6 +124,9 @@ def launch(
         state = rust.ServerState(server_config)
         state.attach_bridge(PythonAsgiBridge(asgi_app))
 
+        global _ACTIVE_RUST_STATE
+        _ACTIVE_RUST_STATE = state
+
         thread = threading.Thread(target=rust.run, args=(server_config, state), daemon=True)
         thread.start()
         return ServerHandle(state, thread)
@@ -118,20 +134,28 @@ def launch(
     return PythonAsgiBridge(asgi_app)
 
 
-def get_rust_server_metrics() -> dict | None:
+def get_rust_server_metrics(state: Any = None) -> dict | None:
     """Return non-secret metrics for the running Rust server, if available.
 
-    Degrades to :data:`None` when the compiled extension is not installed.
+    ``state`` may be a :class:`ServerHandle`, a raw PyO3 ``ServerState``, or
+    omitted to read the most recently launched Rust server. The live counters
+    come from `rust.get_metrics(state)`. Degrades to :data:`None` when the
+    compiled extension is absent or no Rust server state is available.
     """
     try:
-        import django_fusion_rust_server as rust  # noqa: F401
+        import django_fusion_rust_server as rust
     except ImportError:
         return None
-    return {
-        "rust_server_available": True,
-        "note": "per-connection metrics are tracked in the Rust runtime and "
-        "exposed via a follow-up Prometheus endpoint (PL-213)",
-    }
+    if state is None:
+        state = _ACTIVE_RUST_STATE
+    elif isinstance(state, ServerHandle):
+        state = state._state
+    if state is None:
+        return None
+    try:
+        return rust.get_metrics(state)
+    except Exception:
+        return None
 
 
 class PythonAsgiBridge:

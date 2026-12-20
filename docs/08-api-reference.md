@@ -242,15 +242,31 @@ HTTPX backend is optional (`httpx`); `RustHttpBackend` uses the optional
 
 ```python
 from django_fusion.core.asgi_server import (
-    PythonAsgiBridge, ServerLaunchConfig,
-    RustServerUnavailableError, is_rust_server_available, launch,
+    PythonAsgiBridge, RustServerUnavailableError, ServerHandle,
+    ServerLaunchConfig, get_rust_server_metrics, is_rust_server_available,
+    launch,
 )
 ```
 
-`launch(ServerLaunchConfig(), asgi_app=...)` starts the optional compiled
-`django_fusion_rust_server` extension when installed and raises
-`RustServerUnavailableError` otherwise. Standard Python ASGI servers
-(uvicorn/daphne) remain the reference deployment path.
+`launch(config=None, *, asgi_app=None, use_rust=False)` starts the ASGI server.
+With `use_rust=True` and the compiled `django_fusion_rust_server` extension
+installed, the Rust Hyper/Tokio server runs on a background thread and a
+`ServerHandle` is returned; otherwise (the default) a `PythonAsgiBridge` is
+returned so standard Python ASGI servers (uvicorn/daphne) remain the reference
+deployment path. `asgi_app` defaults to `django.core.asgi.get_asgi_application()`.
+Requesting the Rust road when the extra is absent raises
+`RustServerUnavailableError`.
+
+`ServerLaunchConfig` fields: `host` (default `127.0.0.1`), `port` (default
+`8000`), `max_body_bytes` (default 10 MiB), `max_concurrency` (default 256),
+`shutdown_timeout_seconds` (default 30.0).
+
+`ServerHandle.shutdown()` stops the server gracefully; `ServerHandle.get_metrics()`
+and `get_rust_server_metrics(state=None)` return the live Rust counters
+(`active_connections`, `requests_total`, `bytes_received`, `bytes_sent`,
+`errors_total`, `uptime_seconds`), degrading to `None` when the extension is
+absent or no server state exists. `is_rust_server_available()` probes whether
+the compiled extension can be imported.
 
 ## Workflows, graphs and Designer — `django_fusion.services` + analyzers
 

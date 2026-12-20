@@ -28,7 +28,7 @@ keep working without it.
 | `api` | `PyJWT>=2.8` | Django-native API router auth helpers, token users, OpenAPI spec |
 | `tasks` | `dramatiq[redis]`, `apscheduler` | Task backends and scheduling |
 | `rust-client` | `httpx>=0.27` | Optional Rust outbound HTTP client backend (HTTPX remains the correctness baseline) |
-| `rust-server` | — (Python side, compiled binary separate) | Optional Rust ASGI transport server launcher contract; wheel builds verified in `.github/workflows/rust-server-wheels.yml` |
+| `rust-server` | — (Python side, compiled binary separate) | Optional Rust ASGI transport server launcher contract; wheel builds and HTTP/1.1 conformance verified in `.github/workflows/rust-server-wheels.yml` |
 | `test` | `pytest`, `pytest-django`, `pytest-cov`, `hypothesis` | Test suite |
 | `dev` | `build`, `twine`, `ruff`, `test` deps | Release tooling |
 
