@@ -109,6 +109,7 @@ import sys
 
 port = int(sys.argv[1])
 max_concurrency = int(sys.argv[2]) if len(sys.argv) > 2 else 256
+shutdown_timeout = int(sys.argv[3]) if len(sys.argv) > 3 else 10
 
 status_map = {
     "/": 200,
@@ -140,18 +141,24 @@ async def app(scope, receive, send):
     await send({"type": "http.response.body", "body": body})
 
 bridge = PythonAsgiBridge(app)
-config = rust.ServerConfig("127.0.0.1", port, 10_485_760, max_concurrency, 10)
+config = rust.ServerConfig("127.0.0.1", port, 10_485_760, max_concurrency, shutdown_timeout)
 state = rust.ServerState(config)
 state.attach_bridge(bridge)
 rust.run(config, state)
 """
 
 
-def _start_rust_server(port: int, max_concurrency: int | None = None) -> subprocess.Popen:
+def _start_rust_server(
+    port: int,
+    max_concurrency: int | None = None,
+    shutdown_timeout: int | None = None,
+) -> subprocess.Popen:
     """Start the live Rust ASGI server as a subprocess on `port`."""
     args = [sys.executable, "-c", _RUST_SERVER_SCRIPT, str(port)]
-    if max_concurrency is not None:
-        args.append(str(max_concurrency))
+    if max_concurrency is not None or shutdown_timeout is not None:
+        args.append(str(max_concurrency if max_concurrency is not None else 256))
+    if shutdown_timeout is not None:
+        args.append(str(shutdown_timeout))
     proc = subprocess.Popen(
         args,
         stdout=subprocess.PIPE,
