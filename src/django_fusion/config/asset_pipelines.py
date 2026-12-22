@@ -7,17 +7,14 @@ from __future__ import annotations
 
 import json
 import logging
-import re
 from pathlib import Path
-from typing import Any
 
 from django.conf import settings
 
-from django_fusion.config.asset_pipeline import AssetPipeline, PipelineContext
+from django_fusion.config.asset_pipeline import PipelineContext
 from django_fusion.config.asset_stacks import (
     AssetEntry,
     AssetLayer,
-    AssetManifestV2,
     AssetStack,
     AssetType,
     StackKind,
@@ -136,9 +133,6 @@ class WebpackPipeline(BasePipeline):
             # Skip runtime/vendor/common bundles
             if bundle_name in ("main", "runtime", "vendor", "vendors", "common"):
                 continue
-
-            # Map bundle name to component path (for component layer)
-            comp_path = self._bundle_to_component(bundle_name)
 
             for entry in (chunk_entries if isinstance(chunk_entries, list) else []):
                 if isinstance(entry, dict):

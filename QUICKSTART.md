@@ -271,3 +271,9 @@ get_form_table_context_data() # Returns merged form+table context
 - [DF-006 — Forms & Tables full reference](docs/06-forms-and-tables.md)
 - [DF-012 — Integration examples](docs/12-integration-examples.md)
 - [DF-000 — Documentation index](docs/INDEX.md)
+
+## Related
+
+- [DF-024 Alpine integration](docs/24-alpine-integration.md)
+- [DF-032 HTMX × Alpine interop](docs/32-htmx-alpine-interop.md)
+- [DF-035 Object API](docs/35-object-api.md)

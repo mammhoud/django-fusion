@@ -284,3 +284,38 @@ from django_fusion.plugins.designer.drafts import (
 `WorkflowEngine` runs deterministic DAG pipelines with validation, node limits,
 transactions, idempotency and trace events. Graphs are read-only projections
 (`mermaid`, `dot`, `json`); Designer drafts are marked `requires_review=True`.
+
+
+## Interactive stack — `django_fusion.config.interactive`, `plugins.htmx`, `plugins.alpine`
+
+```python
+from django_fusion.config.interactive import (
+    InteractiveSettings, get_interactive_settings, reset_interactive_settings, PRESETS,
+)
+from django_fusion.plugins.htmx import (
+    HtmxDetails, is_htmx_request, render_strategy, SSEMixin,
+    push_url, replace_url, redirect, refresh, location, reswap, retarget,
+    reselect, trigger_client_event, set_status, set_header, vary_on_htmx,
+    stop_polling, no_content, oob,
+)
+from django_fusion.plugins.alpine import (
+    alpine_attrs, x_data, x_show, x_on, resolve_alpine_assets,
+)
+```
+
+Template tags live in `django_fusion.comp.tags.components`:
+`htmx_assets`, `htmx_config`, `htmx_csrf`, `hx_get/post/put/delete`,
+`hx_target/swap/trigger/vals/headers/include/indicator/confirm/prompt/disabled/on`,
+`action`, `interactive_assets`, `interactive_config`, `interactive`,
+`fusion_alpine_assets` (`alpine_assets`), `fusion_alpine_config`, and the `x_*`
+helpers.
+
+See [DF-024](24-alpine-integration.md), [DF-032](32-htmx-alpine-interop.md),
+[DF-033](33-interactive-patterns.md), and
+[DF-034](34-interactive-configuration.md).
+
+## Related
+
+- [DF-024 Alpine integration](24-alpine-integration.md)
+- [DF-032 HTMX × Alpine interop](32-htmx-alpine-interop.md)
+- [DF-035 Object API](35-object-api.md)

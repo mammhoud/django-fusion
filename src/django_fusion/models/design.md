@@ -14,9 +14,6 @@ Path: `django_fusion/models`
 - `auth.py`
 - `base.py`
 - `cache_storage.py`
-- `certificate.py`
-- `certification.py`
-- `coupon.py`
 - `datatoken.py`
 - `default.py`
 - `email.py`
@@ -24,11 +21,9 @@ Path: `django_fusion/models`
 - `managers.py`
 - `message.py`
 - `model_cache.py`
-- `newsletter.py`
-- `note.py`
+- `people.py`
 - `settings.py`
 - `tags.py`
-- `workspace.py`
 - `mixins/`
 - `tasks/`
 
@@ -61,37 +56,17 @@ erDiagram
         PositiveIntegerField removals
         PositiveIntegerField unique_users
     }
-    DataToken {
-        CharField token
-        CharField node_id
-        ForeignKey content_type
-        CharField object_id
-        GenericForeignKey content_object
-        ForeignKey parent
-        IntegerField sync_order
-        IntegerField retry_count
-        TextField error_message
-        DateTimeField synced_at
-    }
     UserRole {
         ForeignKey user
         CharField role
         DateTimeField assigned_at
         ForeignKey assigned_by
     }
-    Integration {
-        CharField name
-        CharField external_id
-        CharField integration_type
-        CharField endpoint_type
-        URLField api_endpoint
-        CharField api_key
-        JSONField metadata
-        BooleanField is_active
-        DateTimeField last_sync_at
-        CharField sync_status
-        DateTimeField created_at
-        DateTimeField updated_at
+    Person {
+    }
+    Organization {
+    }
+    TeamMembership {
     }
     EmailLog {
         DateTimeField timestamp
@@ -160,6 +135,32 @@ erDiagram
         DateTimeField created_at
         DateTimeField updated_at
     }
+    DataToken {
+        CharField token
+        CharField node_id
+        ForeignKey content_type
+        CharField object_id
+        GenericForeignKey content_object
+        ForeignKey parent
+        IntegerField sync_order
+        IntegerField retry_count
+        TextField error_message
+        DateTimeField synced_at
+    }
+    Integration {
+        CharField name
+        CharField external_id
+        CharField integration_type
+        CharField endpoint_type
+        URLField api_endpoint
+        CharField api_key
+        JSONField metadata
+        BooleanField is_active
+        DateTimeField last_sync_at
+        CharField sync_status
+        DateTimeField created_at
+        DateTimeField updated_at
+    }
     BackgroundTaskLog {
         UUIDField id
         CharField job_id
@@ -185,12 +186,12 @@ erDiagram
 
     TagHistory ||--o| "auth.User" : "user"
     TagAnalytics ||--o| PersonTag : "tag"
-    DataToken ||--o| ContentType : "content_type"
-    DataToken ||--o| DataToken : "parent (self)"
     UserRole ||--o| "auth.User" : "user"
     UserRole ||--o| "auth.User" : "assigned_by"
     EmailLog ||--o| "auth.User" : "user"
     UserGroup }o--o{ "auth.User" : "users"
+    DataToken ||--o| ContentType : "content_type"
+    DataToken ||--o| DataToken : "parent (self)"
 ```
 ## Request Flow
 

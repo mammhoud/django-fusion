@@ -28,6 +28,7 @@ class TestPluginCatalog:
         names = {spec.name for spec in plugins.catalog()}
         for expected in (
             "django_fusion.plugins.htmx",
+            "django_fusion.plugins.alpine",
             "django_fusion.plugins.unpoly",
             "django_fusion.plugins.apis",
             "django_fusion.plugins.webpack",
@@ -54,7 +55,7 @@ class TestRecommendations:
 
     def test_capabilities_are_complete(self):
         caps = plugins.capabilities()
-        assert {"htmx", "fragments", "sse", "webpack", "introspection"} <= caps
+        assert {"htmx", "fragments", "sse", "webpack", "introspection", "alpine"} <= caps
 
 
 class TestRequestDetection:

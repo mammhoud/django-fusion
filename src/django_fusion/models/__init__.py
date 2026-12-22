@@ -17,6 +17,17 @@ from .datatoken import (  # noqa: F401
 )
 from .email import EmailLog, EmailTemplate, UserGroup  # noqa: F401
 from .message import AbstractMessage  # noqa: F401
+from .people import (  # noqa: F401
+    AbstractOrganization,
+    AbstractPerson,
+    AbstractTeam,
+    AbstractTeamMembership,
+    Organization,
+    Person,
+    Team,
+    TeamMembership,
+)
+
 from .settings import (
     AbstractBrandSettings,
     AbstractEmailSettings,
@@ -120,6 +131,15 @@ __all__ = [
     "sync_log_success_handler",
     "untag_by_entity",
     # Migrated from shared/models/ (framework-level)
+    # People / organization models
+    "AbstractPerson",
+    "AbstractOrganization",
+    "AbstractTeam",
+    "AbstractTeamMembership",
+    "Person",
+    "Organization",
+    "Team",
+    "TeamMembership",
     "ContentBase",
     "ModelCacheMixin",
     "CachingStorage",

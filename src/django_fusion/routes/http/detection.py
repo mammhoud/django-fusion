@@ -29,6 +29,7 @@ from django_fusion.plugins.htmx.core import (
     is_fragment_request,
     is_htmx_request as _is_htmx,
 )
+from django_fusion.plugins.htmx.rendering import render_strategy  # noqa: E402
 
 
 def is_unpoly_request(request: HttpRequest) -> bool:
@@ -36,7 +37,7 @@ def is_unpoly_request(request: HttpRequest) -> bool:
     return "X-Up-Version" in request.headers
 
 
-RenderStrategy = Literal["full", "fragment", "oob"]
+RenderStrategy = Literal["full", "fragment", "oob", "boosted", "history"]
 
 
 class FragmentDetector:
@@ -106,3 +107,14 @@ class FragmentDetectionMixin:
     def setup(self, request: HttpRequest, *args: Any, **kwargs: Any) -> None:  # noqa: F821
         super().setup(request, *args, **kwargs)  # type: ignore[misc]
         add_fragment_detection_to_request(request)
+
+
+__all__ = [
+    "FragmentDetectionMixin",
+    "FragmentDetector",
+    "RenderStrategy",
+    "add_fragment_detection_to_request",
+    "detect_fragment_strategy",
+    "is_unpoly_request",
+    "render_strategy",
+]

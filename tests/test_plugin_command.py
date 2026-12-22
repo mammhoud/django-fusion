@@ -27,7 +27,7 @@ import pytest
 from django.core.management import call_command
 from django.core.management.base import CommandError
 
-from django_fusion.management.commands.plugin import Command
+from django_fusion.management.commands.plugin import DEFAULT_OPTIONAL_MAP, Command
 from django_fusion.plugins import attach as editing
 from django_fusion.plugins import descriptions as contract
 from django_fusion.plugins import plugins
@@ -476,11 +476,18 @@ class TestPluginCommand:
         assert "rolled back" in out
         assert map_file.read_text(encoding="utf-8") == original
 
+    @pytest.mark.skipif(
+        not (REPO_ROOT / DEFAULT_OPTIONAL_MAP).exists(),
+        reason="monorepo optional-map absent (standalone checkout); --optional map is a workspace-side file",
+    )
     def test_the_optional_map_in_this_repository_is_writable(self):
-        """The site-side marker region exists, so --optional is usable today."""
-        from django_fusion.plugins import attach as editing
+        """The site-side marker region exists, so --optional is usable today.
 
-        from django_fusion.management.commands.plugin import DEFAULT_OPTIONAL_MAP
+        Skipped in a standalone library checkout where the surrounding
+        workspace (and its ``platforms/`` tree) is not present — the optional
+        map is a workspace-side file, not something the library ships.
+        """
+        from django_fusion.plugins import attach as editing
 
         path = REPO_ROOT / DEFAULT_OPTIONAL_MAP
         assert path.exists(), path

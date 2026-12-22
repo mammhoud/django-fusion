@@ -8,23 +8,24 @@ that resolves the stack's source into AssetEntry objects.
 from __future__ import annotations
 
 import logging
-from abc import ABC, abstractmethod
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 from django.conf import settings
 
 from django_fusion.config.asset_stacks import (
     AssetEntry,
     AssetLayer,
-    AssetManifestV2,
     AssetStack,
     AssetType,
     StackKind,
     get_layer_weights,
 )
+
+if TYPE_CHECKING:
+    from django_fusion.config.asset_stacks import ResolvedAssets
 
 logger = logging.getLogger(__name__)
 

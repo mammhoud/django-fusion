@@ -335,6 +335,24 @@ class ComponentRegistry:
         self._component_usage.setdefault(key, set())
         return component
 
+    def snapshot(self) -> dict[str, object]:
+        """Capture registry state for tests."""
+        return {
+            "components": dict(self._components),
+            "component_usage": {k: set(v) for k, v in self._component_usage.items()},
+            "template_usage": {k: set(v) for k, v in self._template_usage.items()},
+            "ambiguous_aliases": set(self._ambiguous_aliases),
+            "render_history": list(self._render_history),
+        }
+
+    def restore(self, snapshot: dict[str, object]) -> None:
+        """Restore a previously captured snapshot."""
+        self._components = dict(snapshot.get("components", {}))
+        self._component_usage = defaultdict(set, snapshot.get("component_usage", {}))
+        self._template_usage = defaultdict(set, snapshot.get("template_usage", {}))
+        self._ambiguous_aliases = set(snapshot.get("ambiguous_aliases", set()))
+        self._render_history = list(snapshot.get("render_history", []))
+
     def registered_components(self) -> dict[str, Component]:
         """Return a snapshot of registered component names and instances.
 

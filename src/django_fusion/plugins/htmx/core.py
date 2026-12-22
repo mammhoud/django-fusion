@@ -2,20 +2,19 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import warnings
-from typing import Any, Literal, TypeVar
+from collections.abc import Iterable
+from typing import Any
 from urllib.parse import unquote
 
 from django.core.serializers.json import DjangoJSONEncoder
 from django.http.request import HttpRequest
-from django.http.response import HttpResponseBase
 from django.template.loader import render_to_string
 
 logger = logging.getLogger(__name__)
-
-_HTMX_RESPONSE = TypeVar("_HTMX_RESPONSE", bound=HttpResponseBase)
 
 
 # ============================================================================
@@ -26,9 +25,11 @@ _HTMX_RESPONSE = TypeVar("_HTMX_RESPONSE", bound=HttpResponseBase)
 def is_htmx_request(request: HttpRequest) -> bool:
     """Return ``True`` when the request carries ``HX-Request: true``.
 
-    This is the canonical HTMX check used throughout django-fusion.
+    Header comparison is case-insensitive (HTMX clients have shipped both
+    ``true`` and ``True``).
     """
-    return request.headers.get("HX-Request") == "true"
+    value = request.headers.get("HX-Request")
+    return value is not None and str(value).strip().lower() == "true"
 
 
 def is_fragment_request(request: HttpRequest) -> bool:
@@ -51,7 +52,8 @@ def supports_htmx(request: HttpRequest) -> bool:
 
 def supports_sse(request: HttpRequest) -> bool:
     """Check if client accepts Server-Sent Events."""
-    return request.headers.get("Accept") == "text/event-stream"
+    accept = request.headers.get("Accept", "") or ""
+    return "text/event-stream" in accept
 
 
 # ============================================================================
@@ -59,8 +61,12 @@ def supports_sse(request: HttpRequest) -> bool:
 # ============================================================================
 
 
+def _truthy(value: Any) -> bool:
+    return value is not None and str(value).strip().lower() in ("true", "1", "on", "yes")
+
+
 class HtmxDetails:
-    """HTMX request details with URI decoding support."""
+    """Expanded HTMX request details with URI decoding support."""
 
     def __init__(self, request: HttpRequest) -> None:
         self.request = request
@@ -69,8 +75,12 @@ class HtmxDetails:
         return is_htmx_request(self.request)
 
     @property
+    def is_htmx(self) -> bool:
+        return is_htmx_request(self.request)
+
+    @property
     def boosted(self) -> bool:
-        return self._get_header("HX-Boosted") == "true"
+        return _truthy(self._get_header("HX-Boosted"))
 
     @property
     def current_url(self) -> str | None:
@@ -85,25 +95,93 @@ class HtmxDetails:
         return self._get_header("HX-Trigger")
 
     @property
+    def trigger_name(self) -> str | None:
+        return self._get_header("HX-Trigger-Name")
+
+    @property
+    def prompt(self) -> str | None:
+        return self._get_header("HX-Prompt")
+
+    @property
+    def history_restore(self) -> bool:
+        return _truthy(self._get_header("HX-History-Restore-Request"))
+
+    @property
     def triggering_event(self) -> Any:
         value = self._get_header("Triggering-Event")
         if value:
             try:
                 return json.loads(value)
-            except json.JSONDecodeError:
+            except (json.JSONDecodeError, TypeError):
                 pass
         return None
 
+    @property
+    def method(self) -> str:
+        """Effective HTTP method honoring override headers and ``_method``."""
+        override = (
+            self.request.headers.get("X-HTTP-Method-Override")
+            or self.request.headers.get("X-Method-Override")
+        )
+        if override:
+            return str(override).strip().upper()
+        request_method = str(getattr(self.request, "method", "GET")).upper()
+        if request_method in ("GET", "POST"):
+            value: Any = None
+            try:
+                value = self.request.GET.get("_method")
+            except Exception:  # noqa: BLE001
+                value = None
+            if not value and request_method == "POST":
+                try:
+                    value = self.request.POST.get("_method")
+                except Exception:  # noqa: BLE001
+                    value = None
+            if value:
+                return str(value).strip().upper()
+        return request_method
+
+    @property
+    def is_get(self) -> bool:
+        return self.method == "GET"
+
+    @property
+    def is_post(self) -> bool:
+        return self.method == "POST"
+
+    @property
+    def wants_fragment(self) -> bool:
+        """True when the client wants a fragment rather than a full page."""
+        return self.is_htmx and not self.boosted and not self.history_restore
+
+    @property
+    def is_oob(self) -> bool:
+        """True when the request/response context is an out-of-band swap."""
+        header = self.request.headers.get("HX-Swap-OOB")
+        if header is not None and _truthy(header):
+            return True
+        try:
+            body = self.request.body
+        except Exception:  # noqa: BLE001
+            return False
+        if not body:
+            return False
+        try:
+            text = body.decode("utf-8", errors="ignore")
+        except Exception:  # noqa: BLE001
+            return False
+        return "hx-swap-oob" in text
+
     def _get_header(self, name: str) -> str | None:
-        """Get and decode header with URI decoding."""
+        """Get a header value and URI-decode it when encoded."""
         value = self.request.headers.get(name)
-        if not value:
+        if value in (None, ""):
             return None
-        if self.request.headers.get(f"{name}-URI-AutoEncoded") == "true":
+        if self.request.headers.get(f"{name}-URI-AutoEncoded") == "true" or "%" in value:
             try:
                 return unquote(value)
-            except Exception:
-                pass
+            except Exception:  # noqa: BLE001
+                return value
         return value
 
 
@@ -161,11 +239,11 @@ class ServerSentEvent:
         if self.html:
             for line in self.html.splitlines():
                 lines.append(f"data: {line}")
-        elif self.data:
+        elif self.data is not None and self.data != "":
             if not isinstance(self.data, str):
                 try:
                     self.data = json.dumps(self.data, cls=self.encoder)
-                except Exception:
+                except Exception:  # noqa: BLE001
                     self.data = str(self.data)
             for line in self.data.splitlines():
                 lines.append(f"data: {line}")
@@ -181,24 +259,53 @@ class SSEMixin:
         """Create SSE event with data."""
         return ServerSentEvent(event=event, data=data, retry=3000)
 
-    def sse_response(self, event: str, data: dict):
-        """Create StreamingHttpResponse with single SSE event."""
+    def _sse_stream_response(self, events, content_type: str, approach: str | None = None):
+        """Build a StreamingHttpResponse from encoded SSE events.
+
+        When *approach* is given it is pushed onto the response as the
+        ``X-Fusion-Approach`` header so the HTMX bridge can read the
+        negotiated approach (SSE-driven approach negotiation).
+        """
         from django.http import StreamingHttpResponse
 
         def stream():
-            yield self.build_sse_event(event, data)
+            try:
+                for item in events:
+                    yield item.encode()
+            except (asyncio.CancelledError, GeneratorExit):
+                return
 
-        return StreamingHttpResponse(stream(), content_type="text/event-stream")
+        response = StreamingHttpResponse(stream(), content_type=content_type)
+        if approach is not None:
+            response["X-Fusion-Approach"] = approach
+        return response
 
-    def send_notify(self, message: str, level: str = "error", **extra):
+    def sse_response(self, event: str, data: dict, approach: str | None = None):
+        """Create StreamingHttpResponse with single SSE event.
+
+        *approach* (``render`` / ``data``) sets the ``X-Fusion-Approach``
+        response header.
+        """
+        event_obj = self.build_sse_event(event, data)
+        return self._sse_stream_response([event_obj], "text/event-stream", approach=approach)
+
+    def sse_stream(self, events: Iterable[ServerSentEvent], approach: str | None = None):
+        """Create StreamingHttpResponse from a sequence of SSE events.
+
+        The generator exits cleanly on client disconnect (``GeneratorExit``)
+        and ASGI cancellation.
+        """
+        return self._sse_stream_response(events, "text/event-stream", approach=approach)
+
+    def send_notify(self, message: str, level: str = "error", approach: str | None = None, **extra):
         """Send notification event."""
         data = {"message": message, "level": level, **extra}
-        return self.sse_response("notify", data)
+        return self.sse_response("notify", data, approach=approach)
 
-    def send_redirect(self, url: str, **extra):
+    def send_redirect(self, url: str, approach: str | None = None, **extra):
         """Send redirect event."""
         data = {"url": url, **extra}
-        return self.sse_response("redirect", data)
+        return self.sse_response("redirect", data, approach=approach)
 
     def send_fragment(
         self,
@@ -206,58 +313,100 @@ class SSEMixin:
         template: str | None = None,
         html: str | None = None,
         context: dict | None = None,
+        swap: str | None = None,
+        oob: bool | str = False,
         **extra,
     ):
-        """Send HTML fragment update."""
+        """Send HTML fragment update, optionally out-of-band."""
         if html is None and template:
             html = render_to_string(template, context or {})
         elif html is None:
             raise ValueError("Either template or html must be provided")
 
-        data = {"target": target, "html": html, **extra}
-        return self.sse_response("fragment", data)
+        if oob:
+            from .response import oob as mark_oob
+
+            swap_spec = oob if isinstance(oob, str) else (swap or "true")
+            html = str(mark_oob(html, swap=swap_spec))
+
+        data: dict[str, Any] = {"target": target, "html": html, **extra}
+        if swap:
+            from .response import validate_swap
+
+            data["swap"] = validate_swap(swap)
+        if oob:
+            data["oob"] = True
+        return self.sse_response("fragment", data, approach=extra.get("approach"))
+
+    def send_alpine_store_event(
+        self,
+        target: str,
+        store: str,
+        payload: Any,
+        **extra,
+    ):
+        """Push an Alpine store update over the SSE stream."""
+        data = {"target": target, "store": store, "payload": payload, **extra}
+        return self.sse_response("alpine-store", data)
+
+    def close(self) -> ServerSentEvent:
+        """Build an SSE ``close`` event (clients close the stream)."""
+        return ServerSentEvent(event="close", data={"status": "closed"})
+
+    def reconnect(self, retry_ms: int = 3000) -> ServerSentEvent:
+        """Build an SSE event instructing the client to reconnect after *retry_ms*."""
+        if isinstance(retry_ms, bool) or not isinstance(retry_ms, int) or retry_ms <= 0:
+            raise ValueError("retry_ms must be a positive integer")
+        return ServerSentEvent(retry=retry_ms, comment="reconnect")
 
 
-# ============================================================================
-# RESPONSE UTILITIES
-# ============================================================================
+# Re-export the response helpers from the dedicated module for compatibility
+# with the historical ``plugins.htmx.core`` import path.
+from .response import (  # noqa: E402
+    location,
+    no_content,
+    oob,
+    push_url,
+    redirect,
+    refresh,
+    replace_url,
+    reselect,
+    reswap,
+    retarget,
+    set_header,
+    set_status,
+    stop_polling,
+    trigger_client_event,
+    validate_selector,
+    validate_swap,
+    validate_trigger,
+    vary_on_htmx,
+)
 
-
-def push_url(response: _HTMX_RESPONSE, url: str | Literal[False]) -> _HTMX_RESPONSE:
-    """Push URL to browser history."""
-    response["HX-Push-Url"] = "false" if url is False else url
-    return response
-
-
-def replace_url(response: _HTMX_RESPONSE, url: str | Literal[False]) -> _HTMX_RESPONSE:
-    """Replace current URL in browser."""
-    response["HX-Replace-Url"] = "false" if url is False else url
-    return response
-
-
-def trigger_client_event(
-    response: _HTMX_RESPONSE,
-    name: str,
-    params: dict[str, Any] | None = None,
-    *,
-    after: Literal["receive", "settle", "swap"] = "receive",
-    encoder: type[json.JSONEncoder] = DjangoJSONEncoder,
-) -> _HTMX_RESPONSE:
-    """Trigger HTMX client event."""
-    params = params or {}
-    header_map = {
-        "receive": "HX-Trigger",
-        "settle": "HX-Trigger-After-Settle",
-        "swap": "HX-Trigger-After-Swap",
-    }
-    header = header_map[after]
-    current = response.headers.get(header, "{}")
-
-    try:
-        data = json.loads(current)
-    except json.JSONDecodeError:
-        data = {}
-
-    data[name] = params
-    response.headers[header] = json.dumps(data, cls=encoder)
-    return response
+__all__ = [
+    "HtmxDetails",
+    "SSEMixin",
+    "ServerSentEvent",
+    "is_fragment_request",
+    "is_htmx_request",
+    "supports_htmx",
+    "supports_sse",
+    "location",
+    "no_content",
+    "oob",
+    "push_url",
+    "redirect",
+    "refresh",
+    "replace_url",
+    "reselect",
+    "reswap",
+    "retarget",
+    "set_header",
+    "set_status",
+    "stop_polling",
+    "trigger_client_event",
+    "validate_selector",
+    "validate_swap",
+    "validate_trigger",
+    "vary_on_htmx",
+]

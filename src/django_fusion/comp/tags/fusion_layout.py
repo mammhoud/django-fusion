@@ -52,6 +52,39 @@ def fusion_render_first_flag(context: dict[str, Any]) -> str:
 
 
 @register.simple_tag(takes_context=True)
+def fusion_approach_flag(context: dict[str, Any]) -> str:
+    """Emit a ``<meta>`` tag with the canonical Fusion approach.
+
+    Used inside ``<head>`` so Next.js / Astro can hydrate the approach
+    from the server-rendered HTML. Emits both ``fusion-approach`` (new)
+    and ``fusion-render-first`` (legacy) so clients can migrate gradually.
+
+    Output::
+
+        <meta name="fusion-approach" content="render">
+        <meta name="fusion-render-first" content="true">
+    """
+    from django_fusion.routes.rendering.approach import (
+        APPROACH_DATA,
+        APPROACH_RENDER,
+    )
+
+    approach = context.get("fusion_approach")
+    if approach is None:
+        # Derive from the render-first flag for backwards compat.
+        render_first = _get_render_first(context)
+        approach = APPROACH_RENDER if render_first else APPROACH_DATA
+
+    rf = "true" if approach == APPROACH_RENDER else "false"
+    return format_html(
+        '<meta name="fusion-approach" content="{}">\n'
+        '<meta name="fusion-render-first" content="{}">',
+        approach,
+        rf,
+    )
+
+
+@register.simple_tag(takes_context=True)
 def fusion_layout(context: dict[str, Any], layout_name: str = "default") -> str:
     """Render a fusion layout template.
 
@@ -182,19 +215,38 @@ def fusion_body_data(context: dict[str, Any]) -> str:
 
 
 def _get_render_first(context: dict[str, Any]) -> bool:
-    """Extract ``fusion_render_first`` from context, session, or component."""
+    """Extract ``fusion_render_first`` from context, session, or component.
+
+    Also reads the canonical ``fusion_approach`` (``"render"`` / ``"data"`` /
+    ``"mixed"``) which supersedes the legacy boolean.
+    """
+    from django_fusion.routes.rendering.approach import coerce_approach
+
     # 1. Explicit context value
     rf = context.get("fusion_render_first")
     if rf is not None:
         return bool(rf)
 
+    # 1b. Canonical approach (takes priority when present)
+    approach = context.get("fusion_approach")
+    if approach is not None:
+        return coerce_approach(approach) == "render"
+
     # 2. Component attribute
     component = context.get("component")
-    if component is not None and hasattr(component, "get_fusion_render_first"):
-        try:
-            return component.get_fusion_render_first()
-        except Exception:
-            pass
+    if component is not None:
+        if hasattr(component, "get_fusion_approach"):
+            try:
+                app = component.get_fusion_approach()
+                if app is not None:
+                    return app == "render"
+            except Exception:
+                pass
+        if hasattr(component, "get_fusion_render_first"):
+            try:
+                return component.get_fusion_render_first()
+            except Exception:
+                pass
 
     # 3. Request session
     request = context.get("request")
@@ -202,6 +254,8 @@ def _get_render_first(context: dict[str, Any]) -> bool:
         session = getattr(request, "session", {})
         if "fusion_render_first" in session:
             return bool(session["fusion_render_first"])
+        if "fusion_approach" in session:
+            return coerce_approach(session["fusion_approach"]) == "render"
 
     # Default: render client-side
     return False

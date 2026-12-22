@@ -146,3 +146,9 @@ Exact-match `== "1"`; `=true` and `=yes` won't trigger.
 - [DF-013 Troubleshooting](13-troubleshooting.md) — symptom → cause → fix
 - [DF-011 Best practices](11-best-practices.md) — patterns
 - [DF-012 Integration examples](12-integration-examples.md) — end-to-end
+
+## Related
+
+- [DF-024 Alpine integration](24-alpine-integration.md)
+- [DF-032 HTMX × Alpine interop](32-htmx-alpine-interop.md)
+- [DF-035 Object API](35-object-api.md)

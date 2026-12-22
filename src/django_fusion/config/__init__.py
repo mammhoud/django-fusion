@@ -40,3 +40,26 @@ Usage::
     DEBUG = settings.DJANGO.debug
     MODELS = settings.MODELS.registry
 """
+
+# Alpine runtime settings (opt-in; see config.alpine)
+from .alpine import (  # noqa: E402
+    AlpineSettings,
+    get_alpine_settings,
+    reset_alpine_settings,
+)
+
+# Unified HTMX + Alpine interactive settings (see config.interactive)
+from .interactive import (  # noqa: E402
+    InteractiveSettings,
+    get_interactive_settings,
+    reset_interactive_settings,
+)
+
+__all__ = [
+    "AlpineSettings",
+    "InteractiveSettings",
+    "get_alpine_settings",
+    "get_interactive_settings",
+    "reset_alpine_settings",
+    "reset_interactive_settings",
+]

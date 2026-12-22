@@ -204,6 +204,8 @@ class BuilderRenderer:
                 default_stacks = get_default_stacks_setting()
 
                 result = resolver.resolve(
+                    stacks=[],
+                    context=context,
                     page_stacks=page_stacks,
                     default_stacks=default_stacks,
                 )

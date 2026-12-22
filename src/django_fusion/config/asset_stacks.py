@@ -16,7 +16,6 @@ from enum import Enum
 from pathlib import Path
 from typing import Any, Literal
 
-from django.conf import settings
 
 
 class AssetType(str, Enum):

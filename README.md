@@ -253,6 +253,15 @@ The library docs live in [`docs/`](docs/INDEX.md) with stable `DF-0NN` IDs.
 | [DF-021](docs/21-landing-builder.md) | Landing builder |
 | [DF-022](docs/22-template-fields.md) | Template field engine |
 | [DF-023](docs/23-publishing.md) | Building and publishing to PyPI |
+| [DF-024](docs/24-alpine-integration.md) | Alpine integration |
+| [DF-032](docs/32-htmx-alpine-interop.md) | HTMX × Alpine interop |
+| [DF-033](docs/33-interactive-patterns.md) | Interactive patterns |
+| [DF-034](docs/34-interactive-configuration.md) | Interactive configuration |
+| [DF-035](docs/35-object-api.md) | `fusion` facade and builders |
+| [DF-036](docs/36-cheatsheet.md) | Cheatsheet |
+| [DF-037](docs/37-cookbook.md) | Cookbook (40+ recipes) |
+| [DF-038](docs/38-diagnostics.md) | Diagnostics |
+| [DF-039](docs/39-migration-guide.md) | Migration guide |
 
 ## Author & contact
 

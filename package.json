@@ -10,6 +10,7 @@
     "clean": "rm -rf static/bundles/*.js static/bundles/*.css static/bundles/*.map static/bundles/fonts/ static/bundles/images/ webpack-stats.json && mkdir -p static/bundles && touch static/bundles/.gitkeep"
   },
   "devDependencies": {
+    "alpinejs": "^3.14.0",
     "css-loader": "^7.1.0",
     "mini-css-extract-plugin": "^2.9.0",
     "sass": "^1.77.0",

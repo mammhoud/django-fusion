@@ -16,7 +16,6 @@ across the entire workspace. It validates:
 
 from __future__ import annotations
 
-import hashlib
 import json
 from argparse import ArgumentParser
 from pathlib import Path
@@ -24,7 +23,6 @@ from typing import Any, final
 
 from django_fusion.management.commands.base import BaseCommand
 
-from django_fusion.config.manifest import load_asset_manifest_v2
 from django_fusion.config.asset_pipeline import get_pipeline_registry, PipelineContext, StackResolver
 from django_fusion.config.assets import (
     get_asset_stacks_settings,
@@ -32,7 +30,7 @@ from django_fusion.config.assets import (
     get_asset_manifest_settings,
     get_asset_env_setting,
 )
-from django_fusion.config.asset_stacks import AssetManifestV2, AssetStack, StackKind
+from django_fusion.config.asset_stacks import AssetEntry, AssetManifestV2, AssetStack, StackKind
 
 
 @final
@@ -447,7 +445,6 @@ class Command(BaseCommand):
         warnings: list[str] = []
 
         # Load Django manifest
-        from django_fusion.config.asset_stacks import AssetManifestV2
         from django.conf import settings
 
         manifest_settings = get_asset_manifest_settings()

@@ -128,3 +128,9 @@ should target Django 5.2 LTS features; 4.2 LTS remains supported.
 | URL collision | DF-013 Troubleshooting |
 | Settings not picked up | DF-007 Configuration + DF-013 |
 | HTMX not working | DF-009 Health + DF-014 FAQ |
+
+## Related
+
+- [DF-024 Alpine integration](24-alpine-integration.md)
+- [DF-032 HTMX × Alpine interop](32-htmx-alpine-interop.md)
+- [DF-035 Object API](35-object-api.md)

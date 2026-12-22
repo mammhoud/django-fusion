@@ -317,3 +317,16 @@ here; a chapter that grows a roadmap is how the old plan files went stale.
 - [DF-031 Workspace Presets](31-workspace-presets.md)
 - [DF-005 Routing](05-routing.md)
 - [DF-000 Documentation index](INDEX.md)
+
+
+## Interactive stack per integration mode
+
+| Mode | HTMX | Alpine | Bridge |
+|---|---|---|---|
+| Django templates | `hx_*` tags + `{% htmx_assets %}` | optional `{% fusion_alpine_assets %}` | `{% interactive_assets %}` |
+| Astro / SPA frontends | HTMX CDN or bundle | Alpine CDN or bundle | `initInteractive()` from `fusion-js` |
+| Tauri desktop | bundle source | bundle source (`fusion-desktop` preset) | bundle (`interactive-entry.ts`) |
+
+Select a starting point with `FUSION_INTERACTIVE_PRESET` (`fusion-htmx`,
+`fusion-alpine`, `fusion-hypermedia`, `fusion-spa`, `fusion-desktop`,
+`fusion-none`) — see [DF-034](34-interactive-configuration.md).

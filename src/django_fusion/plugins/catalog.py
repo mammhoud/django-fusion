@@ -101,6 +101,15 @@ PLUGIN_CATALOG: dict[str, PluginSpec] = {
             "push utilities and HTMX response helpers for dual-mode views."
         ),
     ),
+    "django_fusion.plugins.alpine": PluginSpec(
+        name="django_fusion.plugins.alpine",
+        capabilities=frozenset({"alpine", "reactive-ui", "client-state"}),
+        signals=frozenset(),  # Alpine sends no headers; detection is N/A
+        description=(
+            "Alpine.js attribute helpers, optional CDN/bundled runtime selection, "
+            "and HTMX-swap re-initialization for reactive components."
+        ),
+    ),
     "django_fusion.plugins.unpoly": PluginSpec(
         name="django_fusion.plugins.unpoly",
         capabilities=frozenset({"unpoly", "progressive-enhancement", "pushstate"}),

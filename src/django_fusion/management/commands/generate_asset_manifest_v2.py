@@ -11,7 +11,7 @@ from django_fusion.config.manifest import (
     generate_asset_manifest_v2,
     save_asset_manifest_v2,
 )
-from django_fusion.config.assets import get_default_stacks_setting, get_asset_env_setting
+from django_fusion.config.assets import get_default_stacks_setting
 
 
 @final
@@ -103,7 +103,6 @@ class Command(BaseCommand):
         """Validate existing v2 manifest."""
         from django_fusion.config.manifest import load_asset_manifest_v2
         from django_fusion.config.asset_pipeline import get_pipeline_registry, PipelineContext, StackResolver
-        from django_fusion.config.assets import get_asset_stacks_settings, get_default_stacks_setting
 
         manifest = load_asset_manifest_v2()
         if not manifest:

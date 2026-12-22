@@ -25,6 +25,7 @@ from typing import Any
 from django.http import Http404
 
 from ..components.routable import RoutableComponent
+from ..rendering.approach import coerce_approach
 
 
 class FusionPageView(RoutableComponent):
@@ -51,6 +52,12 @@ class FusionPageView(RoutableComponent):
         if page is not None:
             return bool(page.fusion_render_first)
         return super().get_fusion_render_first()
+
+    def get_fusion_approach(self) -> str | None:
+        page = self._get_page()
+        if page is not None:
+            return coerce_approach(page.fusion_approach) if hasattr(page, "fusion_approach") else None
+        return super().get_fusion_approach()
 
     def _get_page(self):
         slug = self.kwargs.get("slug", "")
@@ -87,6 +94,7 @@ class FusionPageView(RoutableComponent):
             "title": page_ctx.get("title", "Page"),
             "layout": page_ctx.get("layout", self.layout),
             "fusion_render_first": page_ctx.get("fusion_render_first", False),
+            "fusion_approach": page_ctx.get("fusion_approach") or self.get_fusion_approach(),
             "fragment_name": self.get_fragment_name(),
             "component": self,
         })

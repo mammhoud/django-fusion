@@ -136,6 +136,9 @@ The numbered set lives in [`INDEX.md`](INDEX.md). Summary:
 | DF-016 – DF-019 | Assets, integration modes, render contract, OpenAPI & filtering |
 | DF-020 – DF-022 | Language contract, landing builder, template fields |
 | DF-023 | Build and publish to PyPI |
+| DF-024 | Alpine integration |
+| DF-032 – DF-034 | HTMX × Alpine interop, interactive patterns & configuration |
+| DF-035 – DF-039 | Object API, cheatsheet, cookbook, diagnostics, migration guide |
 
 Auxiliary references: [`00-package-guide.md`](00-package-guide.md) (this file),
 [`COMPONENT_CASE_STUDIES.md`](COMPONENT_CASE_STUDIES.md),
@@ -168,3 +171,15 @@ Auxiliary references: [`00-package-guide.md`](00-package-guide.md) (this file),
 Optional integrations are gated behind extras; importing the base package never
 requires them. `django_fusion.plugins.apis` token helpers need
 `django-fusion[api]`; `django_fusion.mcp` uses Django-native routers.
+
+## Related
+
+- [DF-024 Alpine integration](24-alpine-integration.md)
+- [DF-032 HTMX × Alpine interop](32-htmx-alpine-interop.md)
+- [DF-033 Interactive patterns](33-interactive-patterns.md)
+- [DF-034 Interactive configuration](34-interactive-configuration.md)
+- [DF-035 Object API](35-object-api.md)
+- [DF-036 Cheatsheet](36-cheatsheet.md)
+- [DF-037 Cookbook](37-cookbook.md)
+- [DF-038 Diagnostics](38-diagnostics.md)
+- [DF-039 Migration guide](39-migration-guide.md)

@@ -376,3 +376,25 @@ useEffect(() => {
 - [DF-007 Configuration](07-configuration.md) — Settings reference
 - [DF-017 Integration Modes](17-integration-modes.md) — Asset road per mode
 - [DF-021 Landing Builder](21-landing-builder.md) — Builder stack selection
+
+
+## Interactive runtime assets
+
+`{% htmx_assets %}` emits the HTMX script (CDN with SRI or the optional
+`htmx` bundle entry) plus configured extensions and the interactive config.
+`{% fusion_alpine_assets %}` does the same for Alpine, and
+`{% interactive_assets %}` combines both with the bridge config — each is
+idempotent per render.
+
+Optional webpack entries (`htmx`, `alpine`) are registered only when their npm
+dependency resolves, so a base install never requires them. Point
+`ALPINE_BUNDLE_URL` / `htmx.cdn_url` or `FUSION_WEBPACK_ENTRIES` at a custom
+build when you self-host the runtimes.
+
+HTMX is CDN-delivered by design: `{% htmx_assets %}` emits the CDN script with
+the integrity hash from `FUSION_INTERACTIVE.htmx` (SRI), so no `htmx` webpack
+entry is required for the default road. The interactive **bridge** (HTMX ×
+Alpine lifecycle, SSE client, stores) is not part of the webpack bundle — it
+ships in [`js/fusion-js`](../js/fusion-js) (`@fusion-js` modules: `htmx`,
+`alpine`, `interactive`), built separately with `npm run build` there and
+consumed by Astro/SPA frontends (see [DF-032](32-htmx-alpine-interop.md)).

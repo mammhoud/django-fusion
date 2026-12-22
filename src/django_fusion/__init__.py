@@ -97,3 +97,9 @@ __version__ = "2.0.2"
 # Default app config for Django < 3.2 compatibility and for projects that
 # include "django_fusion" as a plain string in INSTALLED_APPS.
 default_app_config = "django_fusion.apps.DjangoFusionConfig"
+
+
+# The `fusion` facade (see dx-and-guides recommendation).
+from django_fusion.dx.fusion import fusion  # noqa: E402
+
+__all__ = ["__version__", "fusion"]

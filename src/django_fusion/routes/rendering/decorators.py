@@ -35,7 +35,7 @@ from typing import Any, Callable
 from django.http import HttpRequest, HttpResponse
 from django.template.loader import render_to_string
 
-from django_fusion.routes.rendering.render_mode import resolve_render_first
+from django_fusion.routes.rendering.approach import resolve_approach
 from django_fusion.routes.rendering.renderers import fusion_json_response
 from django_fusion.routes.rendering.session import FusionCodec
 
@@ -84,14 +84,19 @@ def fusion_view(
             if isinstance(result, HttpResponse):
                 return result
 
-            render_first = resolve_render_first(
+            # Map the legacy bool fusion_render_first to an approach string.
+            default_approach: str | None = None
+            if fusion_render_first is not None:
+                default_approach = "render" if fusion_render_first else "data"
+
+            approach = resolve_approach(
                 request,
-                force_data_mode=force_data_mode,
-                default=fusion_render_first,
-                setting_default=True,
+                force_data=force_data_mode,
+                default=default_approach,
+                setting_default="render",
             )
 
-            if not render_first:
+            if approach != "render":
                 payload: dict[str, Any] = {
                     "encoded": FusionCodec.encode(result),
                     "data": result,
@@ -109,6 +114,7 @@ def fusion_view(
                 "data": result,
                 "request": request,
                 "fusion_render_first": True,
+                "fusion_approach": "render",
             }
             for processor in context_processors or []:
                 try:

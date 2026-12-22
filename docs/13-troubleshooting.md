@@ -185,7 +185,26 @@ on `/health/db/`.
 ## Cross-references
 
 - [DF-014 FAQ](14-faq.md) — quick fixes for the most common setup questions
+- [DF-035 Object API](35-object-api.md) — facade + builder contract
+- [DF-038 Diagnostics](38-diagnostics.md) — `fusion.doctor()` checks
 - [DF-007 Configuration](07-configuration.md) — settings reference
 - [DF-009 Health](09-health.md) — JSON shape and error meanings
 - [DF-018 Slot & Prop Render Contract](18-render-contract.md) — root cause
   for double-rendered slots and the 0.5.0 fix
+
+
+## Interactive runtime troubleshooting
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| HTMX/Alpine initialises twice after a swap | both bridge and manual `initTree` run | use one `{% interactive_assets %}` and let the bridge own lifecycle |
+| `hx-vals` ignored or dropped | value is `False`/`None` or wrong attribute mode | use `hx_vals` tag or `__json` suffix; booleans omit by design |
+| Strict CSP blocks Alpine | default CDN build uses `unsafe-eval` | set `ALPINE_CSP=True` |
+| History navigation renders fragment | boosted/history-restore not detected | `render_strategy()` returns `full` for both; check proxy strips `HX-*` |
+| SSE polling keeps reconnecting | status `286` not emitted | return `stop_polling(response)` or `no_content(response)` for `204` |
+| Unknown `FUSION_INTERACTIVE` key silently ignored | typo | check the warning hint; wrong types raise `ImproperlyConfigured` |
+
+## Cross-references
+
+- [DF-032 HTMX × Alpine interop](32-htmx-alpine-interop.md)
+- [DF-034 Interactive configuration](34-interactive-configuration.md)

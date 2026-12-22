@@ -159,6 +159,7 @@ def fusion_response(
     request: HttpRequest | None = None,
     *,
     fusion_render_first: bool | None = None,
+    fusion_approach: str | None = None,
     extra: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Return the canonical fragment-pointer payload for a django-fusion component.
@@ -174,17 +175,22 @@ def fusion_response(
     exposes the Host header.
 
     ``fusion_render_first`` can be used to override the component's own flag.
+    ``fusion_approach`` is the canonical string form
+    (``"render"`` / ``"data"`` / ``"mixed"``); when provided it takes priority
+    over ``fusion_render_first``.
     ``extra`` is merged into the returned payload.
 
     The payload shape matches ``FusionFragmentPointer`` (component,
-    ``fusion_render_first``, ``fragment_name``, ``fragment_url``) so fragment
-    responses can be documented through OpenAPI/Ninja automatically.
+    ``fusion_render_first``, ``fusion_approach``, ``fragment_name``,
+    ``fragment_url``) so fragment responses can be documented through
+    OpenAPI/Ninja automatically.
     """
     # Resolve the component name and fragment identifier.
     if isinstance(component, str):
         component_name = component
         resolved_fragment_name = component
         resolved_render_first = fusion_render_first if fusion_render_first is not None else False
+        resolved_approach = fusion_approach if fusion_approach is not None else None
     else:
         is_class = inspect.isclass(component)
         component_name = component.__name__ if is_class else type(component).__name__
@@ -208,6 +214,13 @@ def fusion_response(
             resolved_render_first = bool(
                 getattr(target, "fusion_render_first", False)
             )
+
+        if fusion_approach is not None:
+            resolved_approach = fusion_approach
+        elif hasattr(target, "get_fusion_approach"):
+            resolved_approach = target.get_fusion_approach()
+        else:
+            resolved_approach = getattr(target, "fusion_approach", None)
 
         resolved_fragment_name = getattr(target, "fragment_name", None)
         if instance is not None:
@@ -240,6 +253,7 @@ def fusion_response(
         {
             "component": component_name,
             "fusion_render_first": resolved_render_first,
+            "fusion_approach": resolved_approach,
             "fragment_name": resolved_fragment_name,
             "fragment_url": _build_fragment_url(resolved_fragment_name, request),
         }
@@ -315,6 +329,13 @@ try:
         fusion_render_first: bool = Field(
             default=False,
             description="When True, render the server fragment first",
+        )
+        fusion_approach: str | None = Field(
+            default=None,
+            description=(
+                "Canonical Fusion approach: 'render' | 'data' | 'mixed'. "
+                "Supersedes fusion_render_first."
+            ),
         )
 
 except ImportError:  # pragma: no cover - Pydantic is optional

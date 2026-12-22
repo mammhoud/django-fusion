@@ -17,6 +17,26 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 - Live-Rust-server conformance suite (`tests/test_asgi_server_contract.py`): `TestRustServerConformance` enabled against a live subprocess server, `TestPythonBridgeContract` for the Python bridge contract, and `ServerLaunchConfig` bounded defaults.
 - CI wheel build job (`.github/workflows/rust-server-wheels.yml`): cross-platform maturin builds, import smoke tests, and an HTTP/1.1 conformance run against the built `rust-server` wheel.
 
+### Added — interactive runtime (HTMX + Alpine)
+
+- Unified `FUSION_INTERACTIVE` configuration with presets, deep merge with `FUSION_HTMX`/`FUSION_ALPINE`, validation, and `window.__FUSION_INTERACTIVE__` bootstrap.
+- Canonical attribute grammar (`__`→`:`, `___`→`.`, `at_`→`@`, JSON-aware attrs, boolean omission, escaping).
+- Expanded `HtmxDetails`, `render_strategy()`, and the complete HTMX response helper set (`push_url`, `location`, `reswap`, `retarget`, `trigger_client_event`, `stopping/status/nocontent/vary`, `oob`).
+- Optional Alpine runtime (`plugins/alpine`, `ALPINE_*` settings, `x_*` helpers, `{% fusion_alpine_assets %}`/`{% fusion_alpine_config %}`).
+- HTMX/Alpine/interactive template tags (`hx_*`, `action`, `interactive_assets`, `interactive_config`, `interactive`) and JS `initInteractive` bridge with stores, magics, CSRF injection, and `hx-vals` sync.
+- Docs DF-024, DF-032, DF-033, DF-034.
+
+### Added — shared models, API views, DX facade, guide, and docs
+
+- Shared domain models: `django_fusion.models.people` (abstract `AbstractPerson`, `AbstractOrganization`, `AbstractTeam`, `AbstractTeamMembership`; concrete defaults `Person`, `Organization`, `Team`, `TeamMembership`) shipped with migration `0004_organization_team_person_teammembership`.
+- `django_fusion.core.views.api` with `json_view`, `ApiView`, and `LayoutViewMixin`; `django_fusion.urls.api_patterns()`; `UnicodeSlugConverter` registration; contrib API views reimplemented on `ApiView`.
+- `fusion` facade (`from django_fusion import fusion`) with lazy namespaces (`htmx`, `alpine`, `guide`, `doctor`, `settings`), chainable builders with the `Buildable` contract.
+- Executable guide: `Recipe`, registry, `GuideIndex`, `python manage.py fusion_guide` (`--list`, `--check`, `--format`, `--json`).
+- `{% fusion_hints %}` dev-only template tag (DEBUG + `FUSION_DEV_HINTS=True`).
+- `get_data_action()` hook on data-approach components; custom-action meta merge now copies `action`/`attrs`/`args`/`sse_target` when present.
+- SSE approach hint: `sse_response(..., approach=...)` / `sse_stream(..., approach=...)` set the `X-Fusion-Approach` response header.
+- Docs DF-024, DF-032–DF-039.
+
 ### Changed
 
 - API action validation, CSRF and permissions are enforced by Django; request limits and typed error responses flow through the shared request/response adapters.

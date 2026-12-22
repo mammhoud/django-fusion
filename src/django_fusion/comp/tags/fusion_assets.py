@@ -26,8 +26,8 @@ from django.utils.html import format_html, mark_safe
 # tags and API endpoints on exactly one asset-link contract.
 from django_fusion.core.assets.views import _get_assets_config
 from django_fusion.config.asset_pipeline import get_pipeline_registry, PipelineContext, StackResolver
-from django_fusion.config.asset_stacks import AssetManifestV2, AssetType, StackKind
-from django_fusion.config.assets import get_asset_stacks_settings, get_default_stacks_setting
+from django_fusion.config.asset_stacks import AssetManifestV2
+from django_fusion.config.assets import get_default_stacks_setting
 
 register = template.Library()
 
@@ -71,6 +71,7 @@ def _resolve_entries_for_stacks(
 
     result = resolver.resolve(
         stacks=explicit_stacks,
+        context=context,
         page_stacks=page_stacks,
         layout_stacks=layout_stacks,
         default_stacks=default_stacks,
@@ -484,12 +485,6 @@ def asset_manifest_v2(
         page_stacks = [page] if page else None
         layout_stacks = [layout] if layout else None
 
-        entries = _resolve_entries_for_stacks(
-            stack_names=stack_names,
-            page_stacks=page_stacks,
-            layout_stacks=layout_stacks,
-        )
-
         # Get defaults for preset/env
         default_stacks = get_default_stacks_setting()
         registry = get_pipeline_registry()
@@ -498,8 +493,12 @@ def asset_manifest_v2(
         if env:
             context.env = env
 
+        all_stacks = resolver._get_all_stack_definitions()
+        explicit_stacks = [all_stacks[n] for n in (stack_names or []) if n in all_stacks]
+
         result = resolver.resolve(
-            explicit_stacks=[],
+            stacks=explicit_stacks,
+            context=context,
             page_stacks=page_stacks,
             layout_stacks=layout_stacks,
             default_stacks=default_stacks,

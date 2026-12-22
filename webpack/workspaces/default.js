@@ -19,13 +19,29 @@ const path = require("path");
 const ROOT_DIR = path.resolve(__dirname, "..", "..");
 const SRC_DIR = path.resolve(ROOT_DIR, "src");
 
+const entries = {
+  fusion: [
+    path.join(SRC_DIR, "django_fusion", "assets", "entry.js"),
+  ],
+};
+
+// Optional Alpine entry: only when the optional `alpinejs` dependency resolves.
+let alpineAvailable = false;
+try {
+  require.resolve("alpinejs", { paths: [ROOT_DIR] });
+  alpineAvailable = true;
+} catch (_error) {
+  alpineAvailable = false;
+}
+if (alpineAvailable) {
+  entries.alpine = [path.join(SRC_DIR, "django_fusion", "assets", "alpine.js")];
+} else {
+  console.log("[fusion-webpack] alpinejs not installed — skipping optional alpine entry");
+}
+
 module.exports = {
   /** Webpack entry points for this workspace */
-  entries: {
-    fusion: [
-      path.join(SRC_DIR, "django_fusion", "assets", "entry.js"),
-    ],
-  },
+  entries,
 
   /** Output path overrides (relative to django-fusion root) */
   output: {

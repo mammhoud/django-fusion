@@ -417,3 +417,32 @@ class PostPreviewFragment(FragmentComponent):
 ---
 
 **Next**: See [VIEWFLOW_MAPPING.md](15-viewflow-mapping.md) for django-material → django-fusion URL pattern mapping.
+
+
+---
+
+## Attribute grammar
+
+Attribute names follow one grammar across `{% comp %}`, `attrs`, `args`, and the
+`hx_*` / `x_*` tags:
+
+| Written | Rendered |
+|---|---|
+| `hx_get` | `hx-get` |
+| `x_on__click` | `x-on:click` |
+| `x_on__click___outside` | `x-on:click.outside` |
+| `at_click` or `@click` | `@click` |
+| `title__json` | `title` with JSON encoding |
+| `title__raw` | `title` without escaping |
+
+`False` and `None` omit the attribute entirely; `True` emits a bare boolean
+attribute; strings are escaped with `conditional_escape` and `SafeString` passes
+through. JSON-aware attributes (`hx-vals`, `hx-headers`, `hx-on`, `x-data`,
+`x-bind`, `x-on`, `hx-location`, `data-*json*`) encode dicts/lists as JSON
+automatically. `"{{ var }}"` resolves the variable before rendering.
+
+## Related
+
+- [DF-024 Alpine integration](24-alpine-integration.md)
+- [DF-032 HTMX × Alpine interop](32-htmx-alpine-interop.md)
+- [DF-035 Object API](35-object-api.md)

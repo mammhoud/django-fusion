@@ -32,10 +32,19 @@
 | DF-021 | [`docs/21-landing-builder.md`](21-landing-builder.md) | Landing builder — page assembly, themes, JSON road | ✅ Exists |
 | DF-022 | [`docs/22-template-fields.md`](22-template-fields.md) | Sandboxed dynamic template field engine | ✅ Exists |
 | DF-023 | [`docs/23-publishing.md`](23-publishing.md) | Build, validate, and publish to PyPI | ✅ Exists |
+| DF-024 | [`docs/24-alpine-integration.md`](24-alpine-integration.md) | Alpine runtime, helpers, CSP, HTMX coexistence | ✅ Exists |
 | DF-028 | [`docs/28-asset-stacks-and-pipelines.md`](28-asset-stacks-and-pipelines.md) | Asset stacks & pluggable pipelines (v2) | ✅ Exists |
 | DF-029 | [`docs/29-tailwind-stack.md`](29-tailwind-stack.md) | Tailwind v3/v4 pipeline details | ✅ Exists |
 | DF-030 | [`docs/30-assets-page-layout-selection.md`](30-assets-page-layout-selection.md) | Per-page/layout asset stack selection | ✅ Exists |
 | DF-031 | [`docs/31-workspace-presets.md`](31-workspace-presets.md) | 12 workspace presets for all projects | ✅ Exists |
+| DF-032 | [`docs/32-htmx-alpine-interop.md`](32-htmx-alpine-interop.md) | HTMX × Alpine bridge lifecycle, stores, magics, SSE | ✅ Exists |
+| DF-033 | [`docs/33-interactive-patterns.md`](33-interactive-patterns.md) | Interactive recipes — navigation, forms, search, uploads, SSE | ✅ Exists |
+| DF-034 | [`docs/34-interactive-configuration.md`](34-interactive-configuration.md) | FUSION_INTERACTIVE reference, presets, validation | ✅ Exists |
+| DF-035 | [`docs/35-object-api.md`](35-object-api.md) | `fusion` facade, builders, guide | ✅ Exists |
+| DF-036 | [`docs/36-cheatsheet.md`](36-cheatsheet.md) | One-screen-per-topic reference | ✅ Exists |
+| DF-037 | [`docs/37-cookbook.md`](37-cookbook.md) | Executable recipe catalog (40+ recipes) | ✅ Exists |
+| DF-038 | [`docs/38-diagnostics.md`](38-diagnostics.md) | `fusion.doctor()`, CLI diagnostics | ✅ Exists |
+| DF-039 | [`docs/39-migration-guide.md`](39-migration-guide.md) | Migration map for the four recommendations | ✅ Exists |
 
 ## Auxiliary files
 

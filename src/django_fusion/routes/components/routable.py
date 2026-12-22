@@ -49,6 +49,7 @@ from django.urls.resolvers import RoutePattern
 
 from django_fusion.config.conf import get_settings
 from django_fusion.routes.pages.handler import ComponentViews
+from django_fusion.routes.rendering.approach import coerce_approach
 
 from ..core.base import BaseViewset, _URLResolver
 
@@ -117,6 +118,11 @@ class RoutableComponent(ComponentViews, BaseViewset):
     # settings; set the attribute on a subclass to override.
     fusion_render_first: bool | None = None
 
+    #: Canonical Fusion approach: ``"render"`` | ``"data"`` | ``"mixed"`` | None.
+    #: Supersedes ``fusion_render_first``. When set, takes priority over
+    #: ``fusion_render_first``.
+    fusion_approach: str | None = None
+
     @classmethod
     def get_fusion_render_first(cls) -> bool:
         """Return the effective ``fusion_render_first`` value.
@@ -128,6 +134,20 @@ class RoutableComponent(ComponentViews, BaseViewset):
         if cls.fusion_render_first is not None:
             return bool(cls.fusion_render_first)
         return bool(get_settings().render_first_default)
+
+    @classmethod
+    def get_fusion_approach(cls) -> str | None:
+        """Return the effective Fusion approach for this class.
+
+        ``fusion_approach`` takes priority when set; otherwise falls back to
+        ``fusion_render_first`` (True → render, False → data); otherwise
+        returns ``None`` so the setting default applies.
+        """
+        if cls.fusion_approach is not None:
+            return coerce_approach(cls.fusion_approach)
+        if cls.fusion_render_first is not None:
+            return "render" if cls.fusion_render_first else "data"
+        return None
 
     # ------------------------------------------------------------------
     # Fragment name — default derived from route_name
@@ -253,6 +273,7 @@ class RoutableComponent(ComponentViews, BaseViewset):
                 "icon": self.icon,
                 "component": self,
                 "fusion_render_first": self.get_fusion_render_first(),
+                "fusion_approach": self.get_fusion_approach(),
                 "fragment_name": self.get_fragment_name(),
             }
         )

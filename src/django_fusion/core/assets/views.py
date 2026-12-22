@@ -7,8 +7,6 @@ paths remain configured by each Django project's ``FUSION_ASSETS`` setting.
 from __future__ import annotations
 
 import hashlib
-import json
-import os
 from copy import deepcopy
 from pathlib import Path
 from typing import Any
@@ -17,7 +15,6 @@ from django.http import JsonResponse
 from django.views import View
 
 from django_fusion.config.manifest import load_merged_asset_manifest, load_asset_manifest_v2
-from django_fusion.config.asset_stacks import AssetManifestV2, Environment, ServingMode
 from django_fusion.config.asset_pipeline import get_pipeline_registry, PipelineContext, StackResolver
 from django_fusion.config.assets import get_default_stacks_setting, get_asset_env_setting
 from django.conf import settings
@@ -111,8 +108,12 @@ def _resolve_stacks_for_request(request) -> dict[str, Any]:
 
     default_stacks = get_default_stacks_setting()
 
+    all_stacks = resolver._get_all_stack_definitions()
+    explicit_stacks = [all_stacks[n] for n in (stack_names or []) if n in all_stacks]
+
     result = resolver.resolve(
-        explicit_stacks=[],
+        stacks=explicit_stacks,
+        context=context,
         page_stacks=page_stacks,
         layout_stacks=layout_stacks,
         default_stacks=default_stacks,
@@ -230,7 +231,6 @@ class AssetStacksView(View):
 
     def get(self, request, *args: Any, **kwargs: Any) -> JsonResponse:
         from django_fusion.config.assets import get_asset_stacks_settings
-        from django_fusion.config.asset_stacks import StackKind
 
         stacks = get_asset_stacks_settings()
         output = {}

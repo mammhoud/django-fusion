@@ -101,3 +101,9 @@ Keep `ceptor-ai` optional and preserve django-fusion's framework boundaries.
 
 **Doc IDs:** `DF-000`, `docs/data/ai/mcp_reference.md`
 **Related Tags:** AI-assisted development, MCP, adapters, package boundaries
+
+## Related
+
+- [DF-024 Alpine integration](docs/24-alpine-integration.md)
+- [DF-032 HTMX × Alpine interop](docs/32-htmx-alpine-interop.md)
+- [DF-035 Object API](docs/35-object-api.md)

@@ -11,9 +11,6 @@ django_fusion models — base models and mixins for Django applications.
 - `auth`
 - `base`
 - `cache_storage`
-- `certificate`
-- `certification`
-- `coupon`
 - `datatoken`
 - `default`
 - `email`
@@ -21,29 +18,23 @@ django_fusion models — base models and mixins for Django applications.
 - `managers`
 - `message`
 - `model_cache`
-- `newsletter`
-- `note`
+- `people`
 - `settings`
 - `tags`
-- `workspace`
 
 ## Public API
 
 - `AbstractBrandSettings`
-- `AbstractCertificate`
-- `AbstractCertificationTemplate`
-- `AbstractCoupon`
-- `AbstractCouponUsage`
 - `AbstractDataToken`
 - `AbstractEmailSettings`
 - `AbstractGlobalSettings`
 - `AbstractLocalizedSettings`
 - `AbstractMessage`
-- `AbstractNewsletter`
 - `AbstractNewsletterSubscription`
-- `AbstractNote`
-- `AbstractSharedNote`
-- `AbstractWorkspace`
+- `AbstractOrganization`
+- `AbstractPerson`
+- `AbstractTeam`
+- `AbstractTeamMembership`
 - `AuditMixin`
 - `BackgroundTaskLog`
 - `BaseDeviceToken`
@@ -63,6 +54,8 @@ django_fusion models — base models and mixins for Django applications.
 - `Integration`
 - `ModelCacheMixin`
 - `Notification`
+- `Organization`
+- `Person`
 - `PersonTag`
 - `Role`
 - `SoftDeleteManager`
@@ -71,6 +64,8 @@ django_fusion models — base models and mixins for Django applications.
 - `SoftDeleteQuerySet`
 - `StatusMixin`
 - `Tag`
+- `Team`
+- `TeamMembership`
 - `TimeStampedModel`
 - `TimestampedModel`
 - `UUIDModel`

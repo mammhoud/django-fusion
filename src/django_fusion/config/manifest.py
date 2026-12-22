@@ -10,16 +10,10 @@ from django.conf import settings
 
 from django_fusion.config.assets import AssetPipelineOptions, get_asset_pipeline_options
 from django_fusion.config.asset_stacks import (
-    AssetEntry,
-    AssetLayer,
     AssetManifestV2,
     AssetStack,
-    AssetType,
-    ResolvedAssets,
-    StackKind,
-    get_layer_weights,
 )
-from django_fusion.config.asset_pipeline import PipelineContext, StackResolver, get_pipeline_registry
+from django_fusion.config.asset_pipeline import PipelineContext, StackResolver
 
 logger = logging.getLogger(__name__)
 
@@ -390,6 +384,7 @@ def generate_asset_manifest_v2(
     # Resolve
     result = resolver.resolve(
         stacks=explicit_stacks,
+        context=context,
         page_stacks=page_stacks,
         layout_stacks=layout_stacks,
         default_stacks=default_stacks,
