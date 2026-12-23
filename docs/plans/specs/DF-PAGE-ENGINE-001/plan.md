@@ -9,14 +9,14 @@
 - Engine: skill-discovery
 - Branch: `plan/page-engine-usage-deprecation`
 - Base commit: `ab2a5328233f3a2f4a94244dbd728970cb6649ff`
-- Tags: PL-274 .. PL-320
+- Tags: PL-274 .. PL-322
 
 ## Phases
 
 | Phase | Purpose | Tags |
 |---|---|---|
-| P0 | Repository baseline and actual feature usage discovery | PL-274 .. PL-280 |
-| P1 | Deprecation, replacement and adoption intelligence | PL-281 .. PL-287 |
+| P0 | Repository baseline and actual feature usage discovery | PL-274 .. PL-280, PL-321 |
+| P1 | Deprecation, replacement and adoption intelligence | PL-281 .. PL-287, PL-322 |
 | P2 | Shared page contracts and compiler | PL-288 .. PL-295 |
 | P3 | Short public page/resource APIs | PL-296 .. PL-303 |
 | P4 | Renderer/provider integrations | PL-304 .. PL-309 |
@@ -545,7 +545,7 @@ Remarks: Documentation must reflect shipped code, not planned APIs
 Feature: DF-PAGE-ENGINE-001
 Phase: P6
 Tags: PL-317
-Depends on: PL-284, PL-303, PL-315
+Depends on: PL-284, PL-303, PL-315, PL-321
 Paths: docs/37-cookbook.md, docs/36-cheatsheet.md, docs/12-integration-examples.md
 Scope: Publish complete practical usage recipes
 Change: Add dashboard, ModelViewset-backed resource, custom page, JSON/API, HTMX/Unpoly, Wagtail and optional Inertia recipes
@@ -557,7 +557,7 @@ Remarks: Examples should demonstrate existing feature usage as well as new short
 Feature: DF-PAGE-ENGINE-001
 Phase: P6
 Tags: PL-318
-Depends on: PL-285, PL-286, PL-287, PL-315
+Depends on: PL-285, PL-286, PL-287, PL-315, PL-322
 Paths: docs/39-migration-guide.md, CHANGELOG.md, docs/upgrade-guide.md
 Scope: Publish lifecycle and migration documentation
 Change: Update deprecation table, replacement map, support windows and release notes only for approved decisions
@@ -581,10 +581,34 @@ Remarks: Release metadata only changes after compatibility and CI evidence
 Feature: DF-PAGE-ENGINE-001
 Phase: P6
 Tags: PL-320
-Depends on: PL-315, PL-316, PL-317, PL-318, PL-319
+Depends on: PL-315, PL-316, PL-317, PL-318, PL-319, PL-321, PL-322
 Paths: docs/plans/specs/DF-PAGE-ENGINE-001/progress.md, docs/plans/specs/DF-PAGE-ENGINE-001/followups.md
 Scope: Complete final follow-up and plan closeout review
 Change: Reconcile leaf tasks, unresolved findings, superseded tasks, deprecation status, evidence hashes, timeline and learning log
 Sample: Closeout report lists verified outcomes, blocked items, owners, exact test evidence and residual risk
 Verify: Plan linter, cross-spec tag audit, docs checks and human go/no-go
 Remarks: Do not mark spec done while any required gate or critical follow-up is unresolved
+
+### PL-321
+Feature: DF-PAGE-ENGINE-001
+Phase: P0
+Tags: PL-321
+Depends on: PL-275, PL-276, PL-277, PL-284
+Paths: docs/plans/specs/DF-PAGE-ENGINE-001/usage-matrix.md
+Scope: Publish a structured usage matrix for existing Django Fusion capabilities
+Change: Record concrete scenarios, existing implementation, code/test/doc evidence, reuse decision and verified gaps
+Sample: One row per capability and use case with a no-duplicate-build decision
+Verify: Every row links to source symbols and runnable example/tests or is marked pending verification
+Remarks: Use this artifact to decide what to expose through the page API and what not to rebuild
+
+### PL-322
+Feature: DF-PAGE-ENGINE-001
+Phase: P1
+Tags: PL-322
+Depends on: PL-281, PL-282, PL-283, PL-286, PL-287
+Paths: docs/plans/specs/DF-PAGE-ENGINE-001/deprecations.md
+Scope: Maintain a dedicated source-backed deprecation and replacement register
+Change: Record lifecycle, evidence, source dates, consumers, replacement, migration tasks and removal readiness for every candidate
+Sample: Separate removed, deprecated, active, risk-only and unknown entries
+Verify: Lifecycle lint, date provenance review and cross-plan dependency audit
+Remarks: Never turn an expected candidate into a deprecation decision without approval
