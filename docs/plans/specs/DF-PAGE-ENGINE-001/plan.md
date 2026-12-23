@@ -557,7 +557,7 @@ Remarks: Examples should demonstrate existing feature usage as well as new short
 Feature: DF-PAGE-ENGINE-001
 Phase: P6
 Tags: PL-318
-Depends on: PL-287, PL-315
+Depends on: PL-285, PL-286, PL-287, PL-315
 Paths: docs/39-migration-guide.md, CHANGELOG.md, docs/upgrade-guide.md
 Scope: Publish lifecycle and migration documentation
 Change: Update deprecation table, replacement map, support windows and release notes only for approved decisions
