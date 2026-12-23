@@ -1,0 +1,44 @@
+{
+  "feature": "DF-PAGE-ENGINE-001",
+  "name": "Django Fusion Page Engine, Usage Discovery & Deprecation Reconciliation",
+  "state": "designed",
+  "profile": "deep",
+  "tasking": "gated",
+  "engine": "skill-discovery",
+  "skills": [
+    "intel-planning",
+    "code-review",
+    "django-architecture",
+    "documentation"
+  ],
+  "tags": {
+    "first": "PL-274",
+    "last": "PL-320"
+  },
+  "gates": {
+    "G1_usecase_approved": false,
+    "G2_plan_linted": false,
+    "G3_agent_impact": false,
+    "G4_docs_impact": false,
+    "G5_tasks_verified": false,
+    "G6_progress_current": false,
+    "G7_project_design": false,
+    "G8_docs_refactored": false,
+    "G9_leaf_followups": false,
+    "G10_learning_log": false
+  },
+  "history": [
+    {
+      "state": "designed",
+      "at": "2026-12-23T15:00:00+02:00",
+      "by": "agent",
+      "note": "Initial gated plan created from verified remote repository inventory; no source code changed."
+    }
+  ],
+  "created": "2026-12-23T15:00:00+02:00",
+  "updated": "2026-12-23T15:00:00+02:00",
+  "repository": "mammhoud/django-fusion",
+  "base_branch": "generic",
+  "base_commit": "ab2a5328233f3a2f4a94244dbd728970cb6649ff",
+  "plan_branch": "plan/page-engine-usage-deprecation"
+}
