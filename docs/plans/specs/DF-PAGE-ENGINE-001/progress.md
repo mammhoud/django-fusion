@@ -53,6 +53,8 @@
 | PL-318 | not-started | No | Not implemented | Plan only; no source changes | 2026-12-23 |
 | PL-319 | not-started | No | Not implemented | Plan only; no source changes | 2026-12-23 |
 | PL-320 | not-started | No | Not implemented | Plan only; no source changes | 2026-12-23 |
+| PL-321 | not-started | No | Not implemented | Plan only; no source changes | 2026-12-23 |
+| PL-322 | not-started | No | Not implemented | Plan only; no source changes | 2026-12-23 |
 
 ## Gate status
 
