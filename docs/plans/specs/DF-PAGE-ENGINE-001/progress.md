@@ -4,55 +4,55 @@
 **Last reviewed:** 2026-12-23  
 **Branch:** `plan/page-engine-usage-deprecation`
 
-| Tag | State | Evidence / note |
-|---|---|---|
-| PL-274 | Not Added | Planned; no implementation evidence yet |
-| PL-275 | Not Added | Planned; no implementation evidence yet |
-| PL-276 | Not Added | Planned; no implementation evidence yet |
-| PL-277 | Not Added | Planned; no implementation evidence yet |
-| PL-278 | Not Added | Planned; no implementation evidence yet |
-| PL-279 | Not Added | Planned; no implementation evidence yet |
-| PL-280 | Not Added | Planned; no implementation evidence yet |
-| PL-281 | Not Added | Planned; no implementation evidence yet |
-| PL-282 | Not Added | Planned; no implementation evidence yet |
-| PL-283 | Not Added | Planned; no implementation evidence yet |
-| PL-284 | Not Added | Planned; no implementation evidence yet |
-| PL-285 | Not Added | Planned; no implementation evidence yet |
-| PL-286 | Not Added | Planned; no implementation evidence yet |
-| PL-287 | Not Added | Planned; no implementation evidence yet |
-| PL-288 | Not Added | Planned; no implementation evidence yet |
-| PL-289 | Not Added | Planned; no implementation evidence yet |
-| PL-290 | Not Added | Planned; no implementation evidence yet |
-| PL-291 | Not Added | Planned; no implementation evidence yet |
-| PL-292 | Not Added | Planned; no implementation evidence yet |
-| PL-293 | Not Added | Planned; no implementation evidence yet |
-| PL-294 | Not Added | Planned; no implementation evidence yet |
-| PL-295 | Not Added | Planned; no implementation evidence yet |
-| PL-296 | Not Added | Planned; no implementation evidence yet |
-| PL-297 | Not Added | Planned; no implementation evidence yet |
-| PL-298 | Not Added | Planned; no implementation evidence yet |
-| PL-299 | Not Added | Planned; no implementation evidence yet |
-| PL-300 | Not Added | Planned; no implementation evidence yet |
-| PL-301 | Not Added | Planned; no implementation evidence yet |
-| PL-302 | Not Added | Planned; no implementation evidence yet |
-| PL-303 | Not Added | Planned; no implementation evidence yet |
-| PL-304 | Not Added | Planned; no implementation evidence yet |
-| PL-305 | Not Added | Planned; no implementation evidence yet |
-| PL-306 | Not Added | Planned; no implementation evidence yet |
-| PL-307 | Not Added | Planned; no implementation evidence yet |
-| PL-308 | Not Added | Planned; no implementation evidence yet |
-| PL-309 | Not Added | Planned; no implementation evidence yet |
-| PL-310 | Not Added | Planned; no implementation evidence yet |
-| PL-311 | Not Added | Planned; no implementation evidence yet |
-| PL-312 | Not Added | Planned; no implementation evidence yet |
-| PL-313 | Not Added | Planned; no implementation evidence yet |
-| PL-314 | Not Added | Planned; no implementation evidence yet |
-| PL-315 | Not Added | Planned; no implementation evidence yet |
-| PL-316 | Not Added | Planned; no implementation evidence yet |
-| PL-317 | Not Added | Planned; no implementation evidence yet |
-| PL-318 | Not Added | Planned; no implementation evidence yet |
-| PL-319 | Not Added | Planned; no implementation evidence yet |
-| PL-320 | Not Added | Planned; no implementation evidence yet |
+| Tag | Status | Added | Not Added | Evidence | Last Verified |
+|---|---|---|---|---|---|
+| PL-274 | not-started | No | Not implemented | Plan only; no source changes | 2026-12-23 |
+| PL-275 | not-started | No | Not implemented | Plan only; no source changes | 2026-12-23 |
+| PL-276 | not-started | No | Not implemented | Plan only; no source changes | 2026-12-23 |
+| PL-277 | not-started | No | Not implemented | Plan only; no source changes | 2026-12-23 |
+| PL-278 | not-started | No | Not implemented | Plan only; no source changes | 2026-12-23 |
+| PL-279 | not-started | No | Not implemented | Plan only; no source changes | 2026-12-23 |
+| PL-280 | not-started | No | Not implemented | Plan only; no source changes | 2026-12-23 |
+| PL-281 | not-started | No | Not implemented | Plan only; no source changes | 2026-12-23 |
+| PL-282 | not-started | No | Not implemented | Plan only; no source changes | 2026-12-23 |
+| PL-283 | not-started | No | Not implemented | Plan only; no source changes | 2026-12-23 |
+| PL-284 | not-started | No | Not implemented | Plan only; no source changes | 2026-12-23 |
+| PL-285 | not-started | No | Not implemented | Plan only; no source changes | 2026-12-23 |
+| PL-286 | not-started | No | Not implemented | Plan only; no source changes | 2026-12-23 |
+| PL-287 | not-started | No | Not implemented | Plan only; no source changes | 2026-12-23 |
+| PL-288 | not-started | No | Not implemented | Plan only; no source changes | 2026-12-23 |
+| PL-289 | not-started | No | Not implemented | Plan only; no source changes | 2026-12-23 |
+| PL-290 | not-started | No | Not implemented | Plan only; no source changes | 2026-12-23 |
+| PL-291 | not-started | No | Not implemented | Plan only; no source changes | 2026-12-23 |
+| PL-292 | not-started | No | Not implemented | Plan only; no source changes | 2026-12-23 |
+| PL-293 | not-started | No | Not implemented | Plan only; no source changes | 2026-12-23 |
+| PL-294 | not-started | No | Not implemented | Plan only; no source changes | 2026-12-23 |
+| PL-295 | not-started | No | Not implemented | Plan only; no source changes | 2026-12-23 |
+| PL-296 | not-started | No | Not implemented | Plan only; no source changes | 2026-12-23 |
+| PL-297 | not-started | No | Not implemented | Plan only; no source changes | 2026-12-23 |
+| PL-298 | not-started | No | Not implemented | Plan only; no source changes | 2026-12-23 |
+| PL-299 | not-started | No | Not implemented | Plan only; no source changes | 2026-12-23 |
+| PL-300 | not-started | No | Not implemented | Plan only; no source changes | 2026-12-23 |
+| PL-301 | not-started | No | Not implemented | Plan only; no source changes | 2026-12-23 |
+| PL-302 | not-started | No | Not implemented | Plan only; no source changes | 2026-12-23 |
+| PL-303 | not-started | No | Not implemented | Plan only; no source changes | 2026-12-23 |
+| PL-304 | not-started | No | Not implemented | Plan only; no source changes | 2026-12-23 |
+| PL-305 | not-started | No | Not implemented | Plan only; no source changes | 2026-12-23 |
+| PL-306 | not-started | No | Not implemented | Plan only; no source changes | 2026-12-23 |
+| PL-307 | not-started | No | Not implemented | Plan only; no source changes | 2026-12-23 |
+| PL-308 | not-started | No | Not implemented | Plan only; no source changes | 2026-12-23 |
+| PL-309 | not-started | No | Not implemented | Plan only; no source changes | 2026-12-23 |
+| PL-310 | not-started | No | Not implemented | Plan only; no source changes | 2026-12-23 |
+| PL-311 | not-started | No | Not implemented | Plan only; no source changes | 2026-12-23 |
+| PL-312 | not-started | No | Not implemented | Plan only; no source changes | 2026-12-23 |
+| PL-313 | not-started | No | Not implemented | Plan only; no source changes | 2026-12-23 |
+| PL-314 | not-started | No | Not implemented | Plan only; no source changes | 2026-12-23 |
+| PL-315 | not-started | No | Not implemented | Plan only; no source changes | 2026-12-23 |
+| PL-316 | not-started | No | Not implemented | Plan only; no source changes | 2026-12-23 |
+| PL-317 | not-started | No | Not implemented | Plan only; no source changes | 2026-12-23 |
+| PL-318 | not-started | No | Not implemented | Plan only; no source changes | 2026-12-23 |
+| PL-319 | not-started | No | Not implemented | Plan only; no source changes | 2026-12-23 |
+| PL-320 | not-started | No | Not implemented | Plan only; no source changes | 2026-12-23 |
 
 ## Gate status
 
