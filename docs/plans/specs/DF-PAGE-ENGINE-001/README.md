@@ -59,6 +59,6 @@ This plan also adds a source-evidence-driven review of expected deprecations and
 ## Current delivery state
 
 - Branch created from the inspected `generic` head.
-- Plan artifacts are added on this branch: 17 files covering use case, analysis, requirements, 49 tasks, usage and deprecation registers, progress, design, simulation, impact, evidence and follow-ups.
+- Plan artifacts are added on this branch: 18 files covering use case, analysis, requirements, 49 tasks, usage and deprecation registers, progress, design, simulation, impact, evidence and follow-ups.
 - No Python, Rust, JavaScript, template, test or package source files have been changed by this plan update.
 - No feature is claimed implemented by this plan.
