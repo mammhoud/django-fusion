@@ -13,7 +13,7 @@
   ],
   "tags": {
     "first": "PL-274",
-    "last": "PL-320"
+    "last": "PL-322"
   },
   "gates": {
     "G1_usecase_approved": false,
@@ -33,10 +33,16 @@
       "at": "2026-12-23T15:00:00+02:00",
       "by": "agent",
       "note": "Initial gated plan created from verified remote repository inventory; no source code changed."
+    },
+    {
+      "state": "designed",
+      "at": "2026-12-23",
+      "by": "agent",
+      "note": "Expanded with dedicated usage matrix, deprecation register and PL-321–PL-322."
     }
   ],
   "created": "2026-12-23T15:00:00+02:00",
-  "updated": "2026-12-23T15:00:00+02:00",
+  "updated": "2026-12-23",
   "repository": "mammhoud/django-fusion",
   "base_branch": "generic",
   "base_commit": "ab2a5328233f3a2f4a94244dbd728970cb6649ff",
