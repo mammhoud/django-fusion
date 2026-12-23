@@ -5,7 +5,7 @@
 **Profile:** Deep + gated  
 **Branch:** `plan/page-engine-usage-deprecation`  
 **Base:** `generic` at `ab2a5328233f3a2f4a94244dbd728970cb6649ff`  
-**Task range:** `PL-274`–`PL-320`  
+**Task range:** `PL-274`–`PL-322`  
 **Scope:** Page composition API, reuse/adoption of existing capabilities, deprecation reconciliation, performance/security improvements and follow-ups.
 
 ## Purpose
@@ -18,6 +18,8 @@ This plan also adds a source-evidence-driven review of expected deprecations and
 
 - [Use case](usecase.md)
 - [Analysis and repository findings](analysis.md)
+- [Existing capability usage matrix](usage-matrix.md)
+- [Deprecation and replacement register](deprecations.md)
 - [Requirements](requirements.md)
 - [Implementation plan](plan.md)
 - [Progress](progress.md)
@@ -57,6 +59,6 @@ This plan also adds a source-evidence-driven review of expected deprecations and
 ## Current delivery state
 
 - Branch created from the inspected `generic` head.
-- Plan artifacts are added on this branch: 15 files covering use case, analysis, requirements, 47 tasks, progress, design, simulation, impact, evidence and follow-ups.
+- Plan artifacts are added on this branch: 17 files covering use case, analysis, requirements, 49 tasks, usage and deprecation registers, progress, design, simulation, impact, evidence and follow-ups.
 - No Python, Rust, JavaScript, template, test or package source files have been changed by this plan update.
 - No feature is claimed implemented by this plan.
