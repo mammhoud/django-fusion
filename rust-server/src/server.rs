@@ -6,24 +6,253 @@
 //!
 //! Hyper 1.x API notes:
 //! - `hyper::server::conn::http1::Builder` serves connections.
-//! - `tokio_util::compat::TokioIo` adapts `tokio::net::TcpStream` to AsyncRead/AsyncWrite.
+//! - `hyper_util::rt::TokioIo` adapts `tokio::net::TcpStream` to AsyncRead/AsyncWrite.
 //! - `http_body_util::{Full, BodyExt}` for body streaming.
 //! - `hyper::service::service_fn` builds the request service.
 
-use crate::{AsgiBridge, AsgiError, ServerConfig, ServerState};
+use crate::{AsgiBridge, AsgiError, AsgiResponse, ServerConfig, ServerState};
 use bytes::Bytes;
 use http_body_util::{BodyExt, Full};
 use hyper::server::conn::http1;
 use hyper::service::service_fn;
-use hyper::{Request, Response, StatusCode};
+use hyper::{Request, Response, StatusCode, header::UPGRADE};
 use hyper_util::rt::TokioIo;
+use std::collections::HashMap;
 use std::convert::Infallible;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
 use tokio::net::TcpListener;
 use tokio::sync::broadcast;
 use tokio::task::JoinSet;
 use tracing::{error, info, warn};
+
+// WebSocket (M2) - optional feature
+#[cfg(feature = "websocket")]
+use {
+    futures_util::{SinkExt, StreamExt},
+    hyper_tungstenite,
+    hyper_tungstenite::tungstenite::Message,
+    hyper_tungstenite::tungstenite::protocol::CloseFrame,
+};
+
+// ============================================================================
+// Route Trie — static path matching for short-circuit routing
+// ============================================================================
+
+/// A trie node for matching static path segments.
+#[derive(Debug, Default)]
+struct TrieNode {
+    children: HashMap<String, TrieNode>,
+    route_id: Option<String>,
+}
+
+/// RouteTrie matches static paths only (no dynamic segments).
+/// Dynamic patterns (containing `{`, `}`, `:`, `<`, `>`, `*`) fall through to Django.
+#[derive(Debug, Default)]
+pub struct RouteTrie {
+    root: TrieNode,
+}
+
+impl RouteTrie {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Insert a static path pattern. Returns false if pattern contains dynamic segments.
+    pub fn insert(&mut self, path: &str, route_id: &str) -> bool {
+        if Self::has_dynamic_segments(path) {
+            return false; // Dynamic patterns not supported in trie
+        }
+        let segments: Vec<&str> = Self::split_path(path);
+        let mut node = &mut self.root;
+        for segment in segments {
+            node = node.children.entry(segment.to_string()).or_default();
+        }
+        node.route_id = Some(route_id.to_string());
+        true
+    }
+
+    /// Lookup a path in the trie. Returns the route_id if exact match found.
+    pub fn lookup(&self, path: &str) -> Option<String> {
+        let segments: Vec<&str> = Self::split_path(path);
+        let mut node = &self.root;
+        for segment in segments {
+            match node.children.get(segment) {
+                Some(child) => node = child,
+                None => return None,
+            }
+        }
+        node.route_id.clone()
+    }
+
+    /// Split a path into segments, preserving trailing slash as an empty segment.
+    /// Root "/" becomes [""] (single empty segment).
+    fn split_path(path: &str) -> Vec<&str> {
+        let mut segments: Vec<&str> = path.split('/').collect();
+        // Absolute paths always start with empty segment from leading '/'
+        // Remove the leading empty segment
+        if segments.first() == Some(&"") {
+            segments.remove(0);
+        }
+        // If path is just "/", we get [""] after removing leading empty
+        // If path ends with "/", we keep the trailing empty segment
+        segments
+    }
+
+    fn has_dynamic_segments(path: &str) -> bool {
+        path.chars().any(|c| matches!(c, '{' | '}' | ':' | '<' | '>' | '*'))
+    }
+}
+
+// ============================================================================
+// Response Cache — bounded short-circuit cache for GET responses
+// ============================================================================
+
+/// Cache entry with TTL.
+#[derive(Debug, Clone)]
+struct CacheEntry {
+    data: Vec<u8>,
+    expires_at: Instant,
+}
+
+/// Statistics for the response cache.
+#[derive(Debug, Clone, Default)]
+pub struct CacheStats {
+    pub entries: usize,
+    pub hits: u64,
+    pub misses: u64,
+    pub evictions: u64,
+}
+
+/// Bounded LRU cache with TTL for short-circuit responses.
+/// Key format: "METHOD|path|query_hash"
+pub struct ResponseCache {
+    map: Mutex<HashMap<String, CacheEntry>>,
+    access_order: Mutex<Vec<String>>, // MRU at end
+    max_entries: usize,
+    default_ttl: Duration,
+    hits: std::sync::atomic::AtomicU64,
+    misses: std::sync::atomic::AtomicU64,
+    evictions: std::sync::atomic::AtomicU64,
+}
+
+impl ResponseCache {
+    pub fn new(max_entries: usize, default_ttl_secs: u64) -> Self {
+        Self {
+            map: Mutex::new(HashMap::new()),
+            access_order: Mutex::new(Vec::new()),
+            max_entries,
+            default_ttl: Duration::from_secs(default_ttl_secs),
+            hits: std::sync::atomic::AtomicU64::new(0),
+            misses: std::sync::atomic::AtomicU64::new(0),
+            evictions: std::sync::atomic::AtomicU64::new(0),
+        }
+    }
+
+    /// Get cached response if present and not expired.
+    pub fn get(&self, key: &str) -> Option<Vec<u8>> {
+        let mut map = self.map.lock().unwrap();
+        if let Some(entry) = map.get(key) {
+            if Instant::now() < entry.expires_at {
+                // Move to MRU
+                self.touch_key(key);
+                self.hits.fetch_add(1, Ordering::Relaxed);
+                return Some(entry.data.clone());
+            } else {
+                // Expired
+                map.remove(key);
+                self.remove_from_lru(key);
+            }
+        }
+        self.misses.fetch_add(1, Ordering::Relaxed);
+        None
+    }
+
+    /// Insert a response into the cache.
+    pub fn insert(&self, key: String, data: Vec<u8>, ttl_secs: Option<u64>) {
+        let ttl = ttl_secs.map(Duration::from_secs).unwrap_or(self.default_ttl);
+        let expires_at = Instant::now() + ttl;
+
+        let mut map = self.map.lock().unwrap();
+        let mut order = self.access_order.lock().unwrap();
+
+        // Evict if at capacity and key is new
+        if !map.contains_key(&key) && map.len() >= self.max_entries {
+            self.evict_lru(&mut map, &mut order);
+        }
+
+        map.insert(key.clone(), CacheEntry { data, expires_at });
+        order.push(key);
+    }
+
+    /// Invalidate entries matching pattern (substring match on key).
+    pub fn invalidate(&self, pattern: &str) -> usize {
+        let mut map = self.map.lock().unwrap();
+
+        let keys_to_remove: Vec<String> = map
+            .keys()
+            .filter(|k| k.contains(pattern))
+            .cloned()
+            .collect();
+
+        for key in &keys_to_remove {
+            map.remove(key);
+            self.remove_from_lru(key);
+        }
+
+        keys_to_remove.len()
+    }
+
+    /// Get cache statistics.
+    pub fn stats(&self) -> CacheStats {
+        let map = self.map.lock().unwrap();
+        CacheStats {
+            entries: map.len(),
+            hits: self.hits.load(Ordering::Relaxed),
+            misses: self.misses.load(Ordering::Relaxed),
+            evictions: self.evictions.load(Ordering::Relaxed),
+        }
+    }
+
+    /// Get max entries (for cache recreation).
+    pub fn max_entries(&self) -> usize {
+        self.max_entries
+    }
+
+    /// Get default TTL in seconds (for cache recreation).
+    pub fn default_ttl_secs(&self) -> u64 {
+        self.default_ttl.as_secs()
+    }
+
+    fn touch_key(&self, key: &str) {
+        let mut order = self.access_order.lock().unwrap();
+        if let Some(pos) = order.iter().position(|k| k == key) {
+            let k = order.remove(pos);
+            order.push(k);
+        }
+    }
+
+    fn remove_from_lru(&self, key: &str) {
+        let mut order = self.access_order.lock().unwrap();
+        if let Some(pos) = order.iter().position(|k| k == key) {
+            order.remove(pos);
+        }
+    }
+
+    fn evict_lru(&self, map: &mut HashMap<String, CacheEntry>, order: &mut Vec<String>) {
+        if let Some(lru_key) = order.first().cloned() {
+            map.remove(&lru_key);
+            order.remove(0);
+            self.evictions.fetch_add(1, Ordering::Relaxed);
+        }
+    }
+}
+
+// ============================================================================
+// Server Errors
+// ============================================================================
 
 /// Server errors.
 #[derive(Debug, thiserror::Error)]
@@ -61,7 +290,18 @@ impl HttpServer {
     /// Create a new HTTP server bound to the configured address.
     pub async fn new(config: ServerConfig, state: Arc<ServerState>) -> Result<Self, ServerError> {
         let listener = TcpListener::bind(config.bind).await?;
-        info!("HTTP/1.1 server listening on {}", config.bind);
+        if config.http2 {
+            #[cfg(feature = "http2")]
+            {
+                info!("HTTP/2 server listening on {} (TLS)", config.bind);
+            }
+            #[cfg(not(feature = "http2"))]
+            {
+                warn!("http2=true but 'http2' Cargo feature not enabled; falling back to HTTP/1.1");
+            }
+        } else {
+            info!("HTTP/1.1 server listening on {}", config.bind);
+        }
         Ok(Self { config, listener, state })
     }
 
@@ -96,8 +336,6 @@ impl HttpServer {
                 }
                 _ = os_rx.recv() => {
                     info!("OS shutdown signal received; draining in-flight connections");
-                    // Notify the connection tasks to finish their current
-                    // request and close (hyper graceful shutdown).
                     let _ = state.shutdown_tx.send(());
                     break;
                 }
@@ -123,11 +361,10 @@ impl HttpServer {
             }
         }
 
-        // The accept loop is done; stop watching for OS signals.
+        info!("Server accept loop exited");
+
         os_watcher.abort();
 
-        // Graceful drain: wait for in-flight connections to finish, bounded by
-        // `config.shutdown_timeout`. Force-close anything still open past it.
         let drain = async {
             while join_set.join_next().await.is_some() {}
         };
@@ -192,8 +429,6 @@ async fn serve_connection(
                 let state = Arc::clone(&conn_state);
                 let config = config.clone();
                 async move {
-                    // Bounded concurrency: reject with 503 when the semaphore
-                    // is saturated instead of queueing without limit.
                     let _permit = match state.semaphore.clone().try_acquire_owned() {
                         Ok(p) => p,
                         Err(_) => {
@@ -205,12 +440,12 @@ async fn serve_connection(
                     Ok::<_, Infallible>(response)
                 }
             }),
-        );
+        )
+        .with_upgrades();
     tokio::pin!(conn);
 
     let result = tokio::select! {
         res = conn.as_mut() => res,
-        // Shutdown signalled: let the current request finish, then close.
         _ = shutdown_rx.recv() => {
             tracing::debug!("graceful shutdown: disabling keep-alive");
             conn.as_mut().graceful_shutdown();
@@ -222,7 +457,8 @@ async fn serve_connection(
     result.map_err(ServerError::Hyper)
 }
 
-/// Process a single HTTP request through the ASGI bridge.
+/// Process a single HTTP request through the ASGI bridge, with optional
+/// route trie short-circuit and response cache.
 async fn process_request(
     req: Request<hyper::body::Incoming>,
     state: &Arc<ServerState>,
@@ -236,6 +472,17 @@ async fn process_request(
         .iter()
         .map(|(k, v)| (k.as_str().to_string(), v.to_str().unwrap_or("").to_string()))
         .collect();
+
+    // Check for WebSocket upgrade request (M2)
+    #[cfg(feature = "websocket")]
+    {
+        if config.websocket
+            && method == "GET"
+            && hyper_tungstenite::is_upgrade_request(&req)
+        {
+            return handle_websocket_upgrade(req, state, config, path, query_string, headers).await;
+        }
+    }
 
     let body_len = req
         .headers()
@@ -263,8 +510,79 @@ async fn process_request(
         .bytes_received
         .fetch_add(body_len, std::sync::atomic::Ordering::Relaxed);
 
-    let bridge = state.get_bridge();
+    // Short-circuit: check route trie for static path match
+    let route_id = {
+        let trie = state.route_trie.lock().unwrap();
+        trie.lookup(&path)
+    };
+    
+    if let Some(route_id) = route_id {
+        // Only cache GET requests
+        if method == "GET" {
+            let cache_key = format!("{}|{}|{}", method, path, hash_query(&query_string));
+            
+            // Check cache
+            let cached_body = {
+                let cache = state.response_cache.lock().unwrap();
+                cache.get(&cache_key)
+            };
+            
+            if let Some(cached_body) = cached_body {
+                let mut builder = Response::builder().status(StatusCode::OK);
+                builder = builder.header("X-Served-By", "rust");
+                builder = builder.header("X-Cache", "HIT");
+                builder = builder.header("X-Route-ID", route_id);
+                let body = Full::new(Bytes::from(cached_body));
+                return builder.body(body).unwrap_or_else(|_| service_unavailable());
+            }
 
+            // Cache miss: call Django bridge, then cache response
+            let Some(bridge) = state.get_bridge() else {
+                return service_unavailable();
+            };
+            let response = match bridge.handle(method.clone(), path.clone(), query_string, headers, Bytes::from(body_bytes)).await {
+                Ok(asgi) => {
+                    let body_len_out = asgi.body_chunks.iter().map(|c| c.len()).sum::<usize>() as u64;
+                    state
+                        .bytes_sent
+                        .fetch_add(body_len_out, std::sync::atomic::Ordering::Relaxed);
+                    let body_bytes_vec = asgi.body_chunks.concat();
+                    
+                    // Cache the response
+                    {
+                        let mut cache = state.response_cache.lock().unwrap();
+                        cache.insert(cache_key, body_bytes_vec.clone(), None);
+                    }
+                    
+                    let mut builder = Response::builder().status(asgi.status);
+                    builder = builder.header("X-Served-By", "rust");
+                    builder = builder.header("X-Cache", "MISS");
+                    builder = builder.header("X-Route-ID", route_id);
+                    for (k, v) in asgi.headers {
+                        builder = builder.header(k, v);
+                    }
+                    let body = Full::new(Bytes::from(body_bytes_vec));
+                    builder.body(body).unwrap_or_else(|_| service_unavailable())
+                }
+                Err(AsgiError::AppNotAttached) => service_unavailable(),
+                Err(AsgiError::ClientDisconnected) => client_disconnected(),
+                Err(AsgiError::AppError(msg)) => {
+                    state
+                        .errors_total
+                        .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    let mut res = Response::new(Full::new(Bytes::from(format!("ASGI app error: {msg}"))));
+                    *res.status_mut() = StatusCode::INTERNAL_SERVER_ERROR;
+                    res
+                }
+            };
+            return response;
+        }
+    }
+
+    // No trie match or non-GET: normal Django bridge path
+    let Some(bridge) = state.get_bridge() else {
+        return service_unavailable();
+    };
     let response = match bridge.handle(method, path, query_string, headers, Bytes::from(body_bytes)).await {
         Ok(asgi) => {
             let body_len_out = asgi.body_chunks.iter().map(|c| c.len()).sum::<usize>() as u64;
@@ -272,6 +590,7 @@ async fn process_request(
                 .bytes_sent
                 .fetch_add(body_len_out, std::sync::atomic::Ordering::Relaxed);
             let mut builder = Response::builder().status(asgi.status);
+            builder = builder.header("X-Served-By", "django");
             for (k, v) in asgi.headers {
                 builder = builder.header(k, v);
             }
@@ -291,6 +610,236 @@ async fn process_request(
     };
 
     response
+}
+
+/// Simple hash for query string to use in cache key.
+fn hash_query(query: &str) -> u64 {
+    use std::collections::hash_map::DefaultHasher;
+    use std::hash::{Hash, Hasher};
+    let mut hasher = DefaultHasher::new();
+    query.hash(&mut hasher);
+    hasher.finish()
+}
+
+/// Handle WebSocket upgrade request (M2).
+#[cfg(feature = "websocket")]
+async fn handle_websocket_upgrade(
+    mut req: Request<hyper::body::Incoming>,
+    state: &Arc<ServerState>,
+    config: &ServerConfig,
+    path: String,
+    query_string: String,
+    headers: Vec<(String, String)>,
+) -> Response<Full<Bytes>> {
+    use crate::{WebSocketBridge, WebSocketEvent, WebSocketResponse};
+    use hyper_tungstenite::upgrade;
+    use hyper::{StatusCode, Version};
+    use hyper::header::{CONNECTION, UPGRADE, SEC_WEBSOCKET_ACCEPT, SEC_WEBSOCKET_KEY, SEC_WEBSOCKET_VERSION};
+    use base64::{Engine as _, engine::general_purpose};
+    use sha1::{Digest, Sha1};
+
+    // Validate WebSocket version
+    let ws_version = req.headers().get(SEC_WEBSOCKET_VERSION).and_then(|v| v.to_str().ok());
+    if ws_version != Some("13") {
+        let mut res = Response::new(Full::new(Bytes::from("WebSocket version 13 required")));
+        *res.status_mut() = StatusCode::BAD_REQUEST;
+        return res;
+    }
+
+    // Get WebSocket key for handshake
+    let ws_key = match req.headers().get(SEC_WEBSOCKET_KEY).and_then(|v| v.to_str().ok()) {
+        Some(key) => key,
+        None => {
+            let mut res = Response::new(Full::new(Bytes::from("Sec-WebSocket-Key required")));
+            *res.status_mut() = StatusCode::BAD_REQUEST;
+            return res;
+        }
+    };
+
+    // Compute accept key for fallback
+    let accept_key = {
+        let mut hasher = Sha1::new();
+        hasher.update(ws_key.as_bytes());
+        hasher.update(b"258EAFA5-E914-47DA-95CA-C5AB0DC85B11");
+        let result = hasher.finalize();
+        general_purpose::STANDARD.encode(result)
+    };
+
+    // Use hyper-tungstenite's upgrade function to handle the handshake properly
+    // This returns (response, websocket_future)
+    let (mut response, ws_future) = match upgrade(&mut req, None) {
+        Ok((resp, fut)) => (resp, fut),
+        Err(e) => {
+            tracing::error!("WebSocket upgrade failed: {}", e);
+            let mut res = Response::new(Full::new(Bytes::from("WebSocket upgrade failed")));
+            *res.status_mut() = StatusCode::INTERNAL_SERVER_ERROR;
+            return res;
+        }
+    };
+
+    // Spawn WebSocket handler task
+    let state = Arc::clone(state);
+    tokio::spawn(async move {
+        match ws_future.await {
+            Ok(ws_stream) => {
+                if let Err(e) = handle_websocket_connection_from_stream(ws_stream, state, path, query_string, headers).await {
+                    tracing::error!("WebSocket connection error: {}", e);
+                }
+            }
+            Err(e) => {
+                tracing::error!("WebSocket handshake failed: {}", e);
+            }
+        }
+    });
+
+    // Ensure response has correct headers
+    *response.status_mut() = StatusCode::SWITCHING_PROTOCOLS;
+    *response.version_mut() = Version::HTTP_11;
+    // hyper-tungstenite should set these, but ensure they're present
+    if !response.headers().contains_key(CONNECTION) {
+        response.headers_mut().insert(CONNECTION, "upgrade".parse().unwrap());
+    }
+    if !response.headers().contains_key(UPGRADE) {
+        response.headers_mut().insert(UPGRADE, "websocket".parse().unwrap());
+    }
+    if !response.headers().contains_key(SEC_WEBSOCKET_ACCEPT) {
+        response.headers_mut().insert(SEC_WEBSOCKET_ACCEPT, accept_key.parse().unwrap());
+    }
+
+    eprintln!("DEBUG: Sending 101 response");
+    response
+}
+
+/// Handle WebSocket connection from hyper-tungstenite stream (M2).
+#[cfg(feature = "websocket")]
+async fn handle_websocket_connection_from_stream(
+    ws_stream: hyper_tungstenite::WebSocketStream<hyper_util::rt::TokioIo<hyper::upgrade::Upgraded>>,
+    state: Arc<ServerState>,
+    path: String,
+    query_string: String,
+    headers: Vec<(String, String)>,
+) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    use crate::{WebSocketBridge, WebSocketEvent, WebSocketResponse};
+    use hyper_tungstenite::tungstenite::Message;
+    use futures_util::{SinkExt, StreamExt};
+    use hyper_tungstenite::tungstenite::protocol::CloseFrame;
+    use bytes::Bytes;
+
+    let (mut ws_sender, mut ws_receiver) = ws_stream.split();
+
+    // Get WebSocket bridge
+    let Some(ws_bridge) = state.get_ws_bridge() else {
+        return Err("WebSocket bridge not attached".into());
+    };
+
+    // Send connect event
+    let connect_event = WebSocketEvent::Connect {
+        path: path.clone(),
+        query_string: query_string.clone(),
+        headers: headers.clone(),
+    };
+
+    let connect_response = ws_bridge.handle(connect_event).await?;
+
+    // Send any initial response from connect
+    if let Some(text) = connect_response.text {
+        ws_sender.send(Message::Text(text.into())).await?;
+    }
+    if let Some(bytes) = connect_response.bytes {
+        ws_sender.send(Message::Binary(Bytes::from(bytes))).await?;
+    }
+    if connect_response.close {
+        if let Some(code) = connect_response.close_code {
+            ws_sender.send(Message::Close(Some(CloseFrame {
+                code: code.into(),
+                reason: "".into(),
+            }))).await?;
+        }
+        return Ok(());
+    }
+
+    // Main WebSocket loop
+    loop {
+        tokio::select! {
+            msg = ws_receiver.next() => {
+                match msg {
+                    Some(Ok(Message::Text(text))) => {
+                        let event = WebSocketEvent::Receive {
+                            text: Some(text.to_string()),
+                            bytes: None,
+                        };
+                        let response = ws_bridge.handle(event).await?;
+                        if let Some(text) = response.text {
+                            ws_sender.send(Message::Text(text.into())).await?;
+                        }
+                        if let Some(bytes) = response.bytes {
+                            ws_sender.send(Message::Binary(Bytes::from(bytes))).await?;
+                        }
+                        if response.close {
+                            if let Some(code) = response.close_code {
+                                ws_sender.send(Message::Close(Some(CloseFrame {
+                                    code: code.into(),
+                                    reason: "".into(),
+                                }))).await?;
+                            }
+                            break;
+                        }
+                    }
+                    Some(Ok(Message::Binary(bytes))) => {
+                        let event = WebSocketEvent::Receive {
+                            text: None,
+                            bytes: Some(bytes.to_vec()),
+                        };
+                        let response = ws_bridge.handle(event).await?;
+                        if let Some(text) = response.text {
+                            ws_sender.send(Message::Text(text.into())).await?;
+                        }
+                        if let Some(bytes) = response.bytes {
+                            ws_sender.send(Message::Binary(Bytes::from(bytes))).await?;
+                        }
+                        if response.close {
+                            if let Some(code) = response.close_code {
+                                ws_sender.send(Message::Close(Some(CloseFrame {
+                                    code: code.into(),
+                                    reason: "".into(),
+                                }))).await?;
+                            }
+                            break;
+                        }
+                    }
+                    Some(Ok(Message::Ping(data))) => {
+                        ws_sender.send(Message::Pong(data)).await?;
+                    }
+                    Some(Ok(Message::Pong(_))) => {
+                        // Ignore pong
+                    }
+                    Some(Ok(Message::Close(frame))) => {
+                        let code = frame.map(|f| f.code.into()).unwrap_or(1000);
+                        let event = WebSocketEvent::Disconnect { code };
+                        let _ = ws_bridge.handle(event).await;
+                        break;
+                    }
+                    Some(Err(e)) => {
+                        tracing::error!("WebSocket error: {}", e);
+                        let event = WebSocketEvent::Disconnect { code: 1011 };
+                        let _ = ws_bridge.handle(event).await;
+                        break;
+                    }
+                    None => {
+                        // Stream ended
+                        let event = WebSocketEvent::Disconnect { code: 1000 };
+                        let _ = ws_bridge.handle(event).await;
+                        break;
+                    }
+                    Some(Ok(_)) => {
+                        // Ignore other message types (Frame, etc.)
+                    }
+                }
+            }
+        }
+    }
+
+    Ok(())
 }
 
 /// Read the full request body, rejecting anything over `limit` bytes.
@@ -361,7 +910,6 @@ mod tests {
         let config = ServerConfig::default();
         let state = Arc::new(ServerState::new(&config));
         let _bridge = Arc::new(UnattachedBridge) as Arc<dyn AsgiBridge>;
-        // Just verify the server object can be constructed.
         let server = HttpServer::new(config, state).await;
         assert!(server.is_ok());
     }
@@ -378,8 +926,6 @@ mod tests {
         assert_eq!(result, Err(BodyReadError::TooLarge));
     }
 
-    /// A body whose stream fails immediately, simulating a client that drops
-    /// the connection mid-upload (PL-004).
     struct DisconnectBody;
 
     impl http_body::Body for DisconnectBody {
@@ -399,8 +945,129 @@ mod tests {
 
     #[tokio::test]
     async fn test_read_body_limited_disconnect() {
-        // A dropped connection is surfaced as Disconnected, not TooLarge.
         let result = read_body_limited(DisconnectBody, 100).await;
         assert_eq!(result, Err(BodyReadError::Disconnected));
+    }
+
+    // ============================================================================
+    // RouteTrie Tests
+    // ============================================================================
+
+    #[tokio::test]
+    async fn test_route_trie_insert_lookup() {
+        let mut trie = RouteTrie::new();
+        assert!(trie.insert("/healthz", "health"));
+        assert!(trie.insert("/status", "status"));
+        assert!(trie.insert("/api/v1/ping", "api_ping"));
+        
+        assert_eq!(trie.lookup("/healthz"), Some("health".into()));
+        assert_eq!(trie.lookup("/status"), Some("status".into()));
+        assert_eq!(trie.lookup("/api/v1/ping"), Some("api_ping".into()));
+    }
+
+    #[tokio::test]
+    async fn test_route_trie_miss() {
+        let mut trie = RouteTrie::new();
+        trie.insert("/healthz", "health");
+        
+        assert_eq!(trie.lookup("/healthz/"), None); // trailing slash
+        assert_eq!(trie.lookup("/unknown"), None);
+        assert_eq!(trie.lookup("/health"), None); // prefix
+        assert_eq!(trie.lookup(""), None);
+    }
+
+    #[tokio::test]
+    async fn test_route_trie_dynamic_fallthrough() {
+        let mut trie = RouteTrie::new();
+        // Dynamic patterns return false on insert
+        assert!(!trie.insert("/users/{id}", "users_detail"));
+        assert!(!trie.insert("/api/:version", "api_version"));
+        assert!(!trie.insert("/foo*bar", "wildcard"));
+        
+        // Lookup returns None for dynamic patterns
+        assert_eq!(trie.lookup("/users/123"), None);
+        assert_eq!(trie.lookup("/api/v1"), None);
+    }
+
+    #[tokio::test]
+    async fn test_route_trie_case_sensitive() {
+        let mut trie = RouteTrie::new();
+        trie.insert("/Healthz", "health");
+        
+        assert_eq!(trie.lookup("/Healthz"), Some("health".into()));
+        assert_eq!(trie.lookup("/healthz"), None); // different case
+    }
+
+    #[tokio::test]
+    async fn test_route_trie_empty() {
+        let trie = RouteTrie::new();
+        assert_eq!(trie.lookup("/anything"), None);
+    }
+
+    #[tokio::test]
+    async fn test_route_trie_overlapping_prefixes() {
+        let mut trie = RouteTrie::new();
+        trie.insert("/api", "api_root");
+        trie.insert("/api/v1", "api_v1");
+        trie.insert("/api/v1/users", "api_users");
+        
+        assert_eq!(trie.lookup("/api"), Some("api_root".into()));
+        assert_eq!(trie.lookup("/api/v1"), Some("api_v1".into()));
+        assert_eq!(trie.lookup("/api/v1/users"), Some("api_users".into()));
+        assert_eq!(trie.lookup("/api/v2"), None);
+    }
+
+    // ============================================================================
+    // ResponseCache Tests
+    // ============================================================================
+
+    #[tokio::test]
+    async fn test_cache_hit_miss() {
+        let cache = ResponseCache::new(100, 60);
+        cache.insert("GET|/healthz|".into(), b"OK".to_vec(), None);
+        assert_eq!(cache.get("GET|/healthz|"), Some(b"OK".to_vec()));
+        assert_eq!(cache.get("GET|/missing|"), None);
+    }
+
+    #[tokio::test]
+    async fn test_cache_ttl_expiry() {
+        let cache = ResponseCache::new(100, 1); // 1 second TTL
+        cache.insert("GET|/healthz|".into(), b"OK".to_vec(), None);
+        assert_eq!(cache.get("GET|/healthz|"), Some(b"OK".to_vec()));
+        std::thread::sleep(std::time::Duration::from_secs(2));
+        assert_eq!(cache.get("GET|/healthz|"), None); // expired
+    }
+
+    #[tokio::test]
+    async fn test_cache_invalidation() {
+        let cache = ResponseCache::new(100, 60);
+        cache.insert("GET|/healthz|".into(), b"OK".to_vec(), None);
+        cache.insert("GET|/status|".into(), b"OK".to_vec(), None);
+        assert_eq!(cache.invalidate("/healthz"), 1);
+        assert_eq!(cache.get("GET|/healthz|"), None);
+        assert_eq!(cache.get("GET|/status|"), Some(b"OK".to_vec()));
+    }
+
+    #[tokio::test]
+    async fn test_cache_lru_eviction() {
+        let cache = ResponseCache::new(2, 60); // max 2 entries
+        cache.insert("GET|/a|".into(), b"A".to_vec(), None);
+        cache.insert("GET|/b|".into(), b"B".to_vec(), None);
+        cache.insert("GET|/c|".into(), b"C".to_vec(), None); // evicts /a
+        assert_eq!(cache.get("GET|/a|"), None);
+        assert_eq!(cache.get("GET|/b|"), Some(b"B".to_vec()));
+        assert_eq!(cache.get("GET|/c|"), Some(b"C".to_vec()));
+    }
+
+    #[tokio::test]
+    async fn test_cache_stats() {
+        let cache = ResponseCache::new(100, 60);
+        cache.insert("GET|/a|".into(), b"A".to_vec(), None);
+        cache.get("GET|/a|"); // hit
+        cache.get("GET|/missing|"); // miss
+        let stats = cache.stats();
+        assert_eq!(stats.entries, 1);
+        assert_eq!(stats.hits, 1);
+        assert_eq!(stats.misses, 1);
     }
 }

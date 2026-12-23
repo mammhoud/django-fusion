@@ -64,14 +64,16 @@ def _simple_asgi_app(status: int = 200, body: bytes = b"hello"):
 
 
 class TestPythonBridgeContract:
-    def test_bridge_returns_status_headers_body(self):
+    @pytest.mark.asyncio
+    async def test_bridge_returns_status_headers_body(self):
         bridge = PythonAsgiBridge(_simple_asgi_app(status=201, body=b"created"))
-        result = bridge.handle("POST", "/items", "a=1", [("Content-Type", "text/plain")], b"name=x")
+        result = await bridge.handle("POST", "/items", "a=1", [("Content-Type", "text/plain")], b"name=x")
         assert result["status"] == 201
         assert result["body_chunks"] == [b"created"]
         assert any(k == "content-type" for k, _ in result["headers"])
 
-    def test_bridge_scope_carries_request(self):
+    @pytest.mark.asyncio
+    async def test_bridge_scope_carries_request(self):
         captured = {}
 
         async def app(scope, receive, send):
@@ -82,18 +84,19 @@ class TestPythonBridgeContract:
             await send({"type": "http.response.body", "body": b""})
 
         bridge = PythonAsgiBridge(app)
-        bridge.handle("GET", "/health", "", [("X-Test", "1")], b"")
+        await bridge.handle("GET", "/health", "", [("X-Test", "1")], b"")
         assert captured["scope"]["method"] == "GET"
         assert captured["scope"]["path"] == "/health"
         assert captured["scope"]["headers"] == [(b"x-test", b"1")]
 
-    def test_bridge_app_not_sending_start_raises(self):
+    @pytest.mark.asyncio
+    async def test_bridge_app_not_sending_start_raises(self):
         async def broken(scope, receive, send):
             return  # never sends response.start
 
         bridge = PythonAsgiBridge(broken)
         with pytest.raises(RuntimeError, match="http.response.start"):
-            bridge.handle("GET", "/", "", [], b"")
+            await bridge.handle("GET", "/", "", [], b"")
 
 
 # ---------------------------------------------------------------------------

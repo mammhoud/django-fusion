@@ -7,6 +7,7 @@ and environment information including Docker detection.
 Functions:
     get_internal_ips: Dynamically determine INTERNAL_IPS based on environment.
     get_environment_info: Get information about the current environment.
+    is_debug_tools_allowed: Check if debug tools should be enabled (production guard).
 
 Usage::
 
@@ -14,6 +15,8 @@ Usage::
 """
 
 import socket
+
+from django.conf import settings
 
 try:
     from core import logger
@@ -73,3 +76,24 @@ def get_environment_info() -> dict:
         pass
 
     return info
+
+
+def is_debug_tools_allowed() -> bool:
+    """
+    Determine if debug tools should be enabled.
+
+    This is a production guard that prevents debug tools from being
+    accidentally enabled in production environments.
+
+    Returns True only when:
+    - DEBUG is True, AND
+    - ALLOW_DEBUG_TOOLS setting is explicitly True (default: False)
+
+    This dual-gate approach ensures debug tools are never accidentally
+    exposed in production even if DEBUG=True is misconfigured.
+    """
+    if not getattr(settings, "DEBUG", False):
+        return False
+
+    # Explicit opt-in required even in DEBUG mode
+    return getattr(settings, "ALLOW_DEBUG_TOOLS", False)

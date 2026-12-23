@@ -8,8 +8,12 @@ tracker to any Django/Wagtail project::
     )
 
     urlpatterns += fusion_introspection_urls()
+
+Debug tools are gated by ``is_debug_tools_allowed()`` which requires both
+``DEBUG=True`` and ``ALLOW_DEBUG_TOOLS=True`` in settings.
 """
 
+from .detection import is_debug_tools_allowed
 from .introspection import (
     FusionIntrospectionApiView,
     FusionIntrospectionDashboardView,
@@ -20,4 +24,5 @@ __all__ = [
     "FusionIntrospectionApiView",
     "FusionIntrospectionDashboardView",
     "fusion_introspection_urls",
+    "is_debug_tools_allowed",
 ]

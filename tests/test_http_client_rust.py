@@ -95,7 +95,7 @@ class TestRustBackendContract:
         from django_fusion.core.http_client import Client
 
         backend = RustHttpBackend()
-        client = Client(base_url=_rust_local_server, backend=backend, timeout=5.0)
+        client = Client(base_url=_rust_local_server, backend=backend, timeout=5.0, allow_private_ips=True)
         resp = client.get("/x")
         assert resp.status_code == 200
         assert client.metrics.snapshot()["requests"] == 1

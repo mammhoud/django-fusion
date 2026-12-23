@@ -14,6 +14,11 @@ name = "django_fusion_rust_server"
 path = "src/lib.rs"
 crate-type = ["cdylib", "rlib"]
 
+[features]
+default = []
+http2 = ["hyper/http2", "tokio-rustls", "rustls-pemfile"]
+websocket = ["hyper-tungstenite", "tokio-tungstenite", "tungstenite", "futures-util", "base64", "sha1"]
+
 [dependencies]
 hyper = { version = "1", features = ["full", "http1", "server"] }
 http-body = "1"
@@ -21,11 +26,24 @@ hyper-util = { version = "0.1", features = ["full", "tokio"] }
 http-body-util = "0.1"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "signal"] }
 tokio-util = { version = "0.7", features = ["compat"] }
+tokio-rustls = { version = "0.26", optional = true }
+rustls-pemfile = { version = "1.0", optional = true }
 bytes = "1"
 pyo3 = { version = "0.22", features = ["extension-module"] }
+pyo3-async-runtimes = { version = "0.22", features = ["tokio-runtime"] }
 thiserror = "1.0"
 tracing = "0.1"
 async-trait = "0.1"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+
+# WebSocket (M2) - optional feature
+hyper-tungstenite = { version = "0.30", optional = true }
+tokio-tungstenite = { version = "0.21", optional = true }
+tungstenite = { version = "0.21", optional = true }
+futures-util = { version = "0.3", optional = true }
+base64 = { version = "0.22", optional = true }
+sha1 = { version = "0.10", optional = true }
 
 [profile.release]
 lto = true

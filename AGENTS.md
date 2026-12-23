@@ -74,6 +74,18 @@ from django_fusion.comp._init import components
 from django_fusion.comp.registry import register_include_paths
 from django_fusion.core.assets import urls as assets_urls
 from django_fusion.services import BaseService, TokenService, dispatch_job
+from django_fusion.core.rust_routes import export_django_urlpatterns, export_django_urlpatterns_json
+from django_fusion.core.rust_cache import (
+    set_cache_ttl,
+    set_cache_max_entries,
+    invalidate_cache,
+    invalidate_path,
+    get_cache_stats,
+    is_cache_healthy,
+)
+from django_fusion.core.asgi_server import ServerLaunchConfig, launch, get_rust_server_metrics
+from django_fusion.core.http_client import Client, HttpxBackend
+from django_fusion.core.http_client_rust import RustHttpBackend
 ```
 
 `tests/test_documented_import_paths.py` imports every path advertised in the

@@ -45,6 +45,7 @@
 | DF-037 | [`docs/37-cookbook.md`](37-cookbook.md) | Executable recipe catalog (40+ recipes) | ✅ Exists |
 | DF-038 | [`docs/38-diagnostics.md`](38-diagnostics.md) | `fusion.doctor()`, CLI diagnostics | ✅ Exists |
 | DF-039 | [`docs/39-migration-guide.md`](39-migration-guide.md) | Migration map for the four recommendations | ✅ Exists |
+| DF-040 | [`docs/40-rust-backends.md`](40-rust-backends.md) | Optional Rust ASGI server & HTTP client backends | ✅ Exists |
 
 ## Auxiliary files
 

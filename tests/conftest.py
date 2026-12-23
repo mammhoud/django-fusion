@@ -14,6 +14,8 @@ Three responsibilities, in order:
 3. **Opt-in debug logging** — `DJANGO_DEBUG_CONFTEST=1` prints the
    active settings via `pytest_configure` hook (avoids module-load
    ordering issues; gives the smoke tests a stable signal source).
+4. **Common fixtures** — `rf` (RequestFactory) for tests needing Django
+   request factory without full pytest-django dependency.
 """
 import copy
 import os
@@ -21,6 +23,7 @@ import sys
 
 import pytest
 from django.conf import settings
+from django.test import RequestFactory
 
 # 1. sys.path bootstrap + opt-in deprecation-warning gate.
 #
@@ -203,3 +206,9 @@ def _restore_component_registry():
 
         components.reset()
         _register_builtin_component_paths()
+
+
+@pytest.fixture
+def rf() -> RequestFactory:
+    """Django RequestFactory fixture for tests that don't use pytest-django."""
+    return RequestFactory()

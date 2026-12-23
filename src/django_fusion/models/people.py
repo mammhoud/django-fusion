@@ -85,7 +85,7 @@ class AbstractTeamMembership(BaseModel, ClusterableModel, index.Indexed):
     person = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
-        related_name="team_memberships",
+        related_name="fusion_team_memberships",
         verbose_name=_("Person"),
     )
     team = ParentalKey(

@@ -506,7 +506,12 @@ class TestPluginCommand:
     @pytest.mark.parametrize(
         ("module", "expected"),
         [
-            ("django_fusion.plugins.robyn", None),  # external dep (robyn) is installed in this env
+            # A root that is not ``django_fusion`` and cannot be imported is an
+            # external-dependency problem. A synthetic probe is used (rather than
+            # a real plugin such as ``plugins.robyn``) so the outcome never depends
+            # on whether that third-party package happens to be installed here.
+            ("fusion_absent_external_dep_probe", "external"),
+            # A ``django_fusion``-internal name that cannot be imported is drift.
             ("django_fusion.plugins.no_such_module", "broken"),
         ],
     )

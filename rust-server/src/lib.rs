@@ -11,7 +11,7 @@
 //! HTTP/1.1 conformance (see plan follow-up PL-211/PL-212).
 
 mod server;
-pub use server::{run_inner, HttpServer};
+pub use server::{run_inner, HttpServer, RouteTrie, ResponseCache, CacheStats};
 
 use async_trait::async_trait;
 use bytes::Bytes;
@@ -48,6 +48,43 @@ pub enum AsgiError {
     AppError(String),
     #[error("client disconnected")]
     ClientDisconnected,
+}
+
+/// WebSocket ASGI event types (M2).
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[serde(tag = "type")]
+pub enum WebSocketEvent {
+    Connect {
+        path: String,
+        query_string: String,
+        headers: Vec<(String, String)>,
+    },
+    Receive {
+        text: Option<String>,
+        bytes: Option<Vec<u8>>,
+    },
+    Disconnect {
+        code: u16,
+    },
+}
+
+/// WebSocket ASGI response from Python.
+#[derive(Debug, Clone)]
+pub struct WebSocketResponse {
+    pub close: bool,
+    pub close_code: Option<u16>,
+    pub text: Option<String>,
+    pub bytes: Option<Vec<u8>>,
+}
+
+/// WebSocket bridge contract implemented on the Python side.
+#[cfg(feature = "websocket")]
+#[async_trait]
+pub trait WebSocketBridge: Send + Sync {
+    async fn handle(
+        &self,
+        event: WebSocketEvent,
+    ) -> Result<WebSocketResponse, AsgiError>;
 }
 
 /// Implement AsgiBridge for Box<dyn AsgiBridge> to allow dynamic dispatch.
@@ -104,6 +141,15 @@ pub struct ServerConfig {
     pub max_concurrency: usize,
     pub shutdown_timeout: Duration,
     pub bind: std::net::SocketAddr,
+    // HTTP/2 (M1) - off by default
+    pub http2: bool,
+    pub tls_cert_path: Option<String>,
+    pub tls_key_path: Option<String>,
+    // Response cache configuration
+    pub cache_ttl_seconds: u64,
+    pub cache_max_entries: usize,
+    // WebSocket (M2) - off by default
+    pub websocket: bool,
 }
 
 impl Default for ServerConfig {
@@ -113,6 +159,12 @@ impl Default for ServerConfig {
             max_concurrency: 256,
             shutdown_timeout: Duration::from_secs(30),
             bind: "127.0.0.1:8000".parse().expect("valid default bind"),
+            http2: false,
+            tls_cert_path: None,
+            tls_key_path: None,
+            cache_ttl_seconds: 60,
+            cache_max_entries: 1000,
+            websocket: false,
         }
     }
 }
@@ -120,6 +172,8 @@ impl Default for ServerConfig {
 /// Shared server state.
 pub struct ServerState {
     pub bridge: std::sync::Mutex<Option<Arc<dyn AsgiBridge>>>,
+    #[cfg(feature = "websocket")]
+    pub ws_bridge: std::sync::Mutex<Option<Arc<dyn WebSocketBridge>>>,
     pub semaphore: Arc<tokio::sync::Semaphore>,
     pub in_flight: std::sync::atomic::AtomicU64,
     pub shutdown_tx: tokio::sync::broadcast::Sender<()>,
@@ -128,6 +182,8 @@ pub struct ServerState {
     pub bytes_sent: std::sync::atomic::AtomicU64,
     pub errors_total: std::sync::atomic::AtomicU64,
     pub started_at: std::time::SystemTime,
+    pub route_trie: std::sync::Mutex<RouteTrie>,
+    pub response_cache: std::sync::Mutex<ResponseCache>,
 }
 
 impl ServerState {
@@ -135,6 +191,8 @@ impl ServerState {
         let (shutdown_tx, _) = tokio::sync::broadcast::channel(16);
         Self {
             bridge: std::sync::Mutex::new(None),
+            #[cfg(feature = "websocket")]
+            ws_bridge: std::sync::Mutex::new(None),
             semaphore: Arc::new(tokio::sync::Semaphore::new(config.max_concurrency)),
             in_flight: std::sync::atomic::AtomicU64::new(0),
             shutdown_tx,
@@ -143,6 +201,11 @@ impl ServerState {
             bytes_sent: std::sync::atomic::AtomicU64::new(0),
             errors_total: std::sync::atomic::AtomicU64::new(0),
             started_at: std::time::SystemTime::now(),
+            route_trie: std::sync::Mutex::new(RouteTrie::new()),
+            response_cache: std::sync::Mutex::new(ResponseCache::new(
+                config.cache_max_entries,
+                config.cache_ttl_seconds,
+            )),
         }
     }
 
@@ -151,9 +214,21 @@ impl ServerState {
         *guard = Some(bridge);
     }
 
-    fn get_bridge(&self) -> Arc<dyn AsgiBridge> {
-        let guard = self.bridge.lock().expect("bridge mutex poisoned");
-        guard.clone().expect("bridge not attached")
+    #[cfg(feature = "websocket")]
+    pub fn attach_ws_bridge(&self, bridge: Arc<dyn WebSocketBridge>) {
+        let mut guard = self.ws_bridge.lock().expect("ws bridge mutex poisoned");
+        *guard = Some(bridge);
+    }
+
+    fn get_bridge(&self) -> Option<Arc<dyn AsgiBridge>> {
+        let guard = self.bridge.lock().ok()?;
+        guard.clone()
+    }
+
+    #[cfg(feature = "websocket")]
+    fn get_ws_bridge(&self) -> Option<Arc<dyn WebSocketBridge>> {
+        let guard = self.ws_bridge.lock().ok()?;
+        guard.clone()
     }
 }
 

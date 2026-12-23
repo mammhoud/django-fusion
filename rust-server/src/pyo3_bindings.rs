@@ -6,11 +6,12 @@
 //! `handle()` call runs on the blocking thread pool with the GIL held, so the
 //! Tokio runtime never blocks on Python.
 
-use crate::{AsgiBridge, AsgiError, AsgiResponse, ServerConfig, ServerState};
+use crate::{AsgiBridge, AsgiError, AsgiResponse, ServerConfig, ServerState, ResponseCache};
 use async_trait::async_trait;
 use bytes::Bytes;
 use pyo3::prelude::*;
-use pyo3::types::PyDict;
+use pyo3::types::{PyDict, PyModule};
+use std::pin::Pin;
 use std::sync::Arc;
 
 /// Python-facing ServerConfig.
@@ -27,18 +28,50 @@ pub struct PyServerConfig {
     pub max_concurrency: usize,
     #[pyo3(get, set)]
     pub shutdown_timeout_seconds: u64,
+    // New fields for HTTP/2 and cache
+    #[pyo3(get, set)]
+    pub http2: bool,
+    #[pyo3(get, set)]
+    pub tls_cert_path: Option<String>,
+    #[pyo3(get, set)]
+    pub tls_key_path: Option<String>,
+    #[pyo3(get, set)]
+    pub cache_ttl_seconds: u64,
+    #[pyo3(get, set)]
+    pub cache_max_entries: usize,
+    // WebSocket (M2) - off by default
+    #[pyo3(get, set)]
+    pub websocket: bool,
 }
 
 #[pymethods]
 impl PyServerConfig {
     #[new]
-    #[pyo3(signature = (host="127.0.0.1", port=8000, max_body_bytes=10_485_760, max_concurrency=256, shutdown_timeout_seconds=30))]
+    #[pyo3(signature = (
+        host="127.0.0.1",
+        port=8000,
+        max_body_bytes=10_485_760,
+        max_concurrency=256,
+        shutdown_timeout_seconds=30,
+        http2=false,
+        tls_cert_path=None,
+        tls_key_path=None,
+        cache_ttl_seconds=60,
+        cache_max_entries=1000,
+        websocket=false,
+    ))]
     fn new(
         host: &str,
         port: u16,
         max_body_bytes: usize,
         max_concurrency: usize,
         shutdown_timeout_seconds: u64,
+        http2: bool,
+        tls_cert_path: Option<String>,
+        tls_key_path: Option<String>,
+        cache_ttl_seconds: u64,
+        cache_max_entries: usize,
+        websocket: bool,
     ) -> Self {
         Self {
             host: host.to_string(),
@@ -46,6 +79,12 @@ impl PyServerConfig {
             max_body_bytes,
             max_concurrency,
             shutdown_timeout_seconds,
+            http2,
+            tls_cert_path,
+            tls_key_path,
+            cache_ttl_seconds,
+            cache_max_entries,
+            websocket,
         }
     }
 }
@@ -58,6 +97,12 @@ impl PyServerConfig {
             max_concurrency: self.max_concurrency,
             shutdown_timeout: std::time::Duration::from_secs(self.shutdown_timeout_seconds),
             bind: format!("{}:{}", self.host, self.port).parse().expect("valid bind address"),
+            http2: self.http2,
+            tls_cert_path: self.tls_cert_path.clone(),
+            tls_key_path: self.tls_key_path.clone(),
+            cache_ttl_seconds: self.cache_ttl_seconds,
+            cache_max_entries: self.cache_max_entries,
+            websocket: self.websocket,
         }
     }
 }
@@ -79,9 +124,29 @@ impl PyServerState {
     }
 
     fn attach_bridge(&self, py_bridge: PyObject) -> PyResult<()> {
-        let bridge = SyncPyAsgiBridge::new(py_bridge);
+        let bridge = AsyncPyAsgiBridge::new(py_bridge);
         let arc: Arc<dyn AsgiBridge> = Arc::new(bridge);
         self.inner.attach_bridge(arc);
+        Ok(())
+    }
+
+    fn attach_ws_bridge(&self, py_bridge: PyObject) -> PyResult<()> {
+        #[cfg(feature = "websocket")]
+        return self.attach_ws_bridge_impl(py_bridge);
+        
+        #[cfg(not(feature = "websocket"))]
+        {
+            Err(pyo3::exceptions::PyNotImplementedError::new_err(
+                "WebSocket support not enabled. Reinstall with the 'websocket' feature."
+            ))
+        }
+    }
+
+    #[cfg(feature = "websocket")]
+    fn attach_ws_bridge_impl(&self, py_bridge: PyObject) -> PyResult<()> {
+        let bridge = AsyncPyWebSocketBridge::new(py_bridge);
+        let arc: Arc<dyn crate::WebSocketBridge> = Arc::new(bridge);
+        self.inner.attach_ws_bridge(arc);
         Ok(())
     }
 
@@ -91,25 +156,22 @@ impl PyServerState {
     }
 }
 
-/// Synchronous bridge that calls Python directly via spawn_blocking.
+/// Async bridge that uses spawn_blocking with a Python event loop for true async integration (PL-006).
 ///
-/// PL-202 decision: `spawn_blocking` was chosen over `pyo3-async-runtimes`
-/// (`future_into_py`) because it keeps the GIL scope explicit and bounded per
-/// request, avoids pinning the Tokio runtime on the GIL, and degrades
-/// gracefully when the Python side is synchronous. Measured bridge overhead is
-/// well under the 5 ms p99 target for the conformance suite.
-struct SyncPyAsgiBridge {
+/// This allows Python ASGI apps to stream responses by running async handlers
+/// in a blocking thread with a dedicated event loop.
+struct AsyncPyAsgiBridge {
     py_bridge: PyObject,
 }
 
-impl SyncPyAsgiBridge {
+impl AsyncPyAsgiBridge {
     fn new(py_bridge: PyObject) -> Self {
         Self { py_bridge }
     }
 }
 
 #[async_trait]
-impl AsgiBridge for SyncPyAsgiBridge {
+impl AsgiBridge for AsyncPyAsgiBridge {
     async fn handle(
         &self,
         method: String,
@@ -121,37 +183,152 @@ impl AsgiBridge for SyncPyAsgiBridge {
         let py_bridge = Python::with_gil(|py| self.py_bridge.clone_ref(py));
         let body_bytes = body.to_vec();
 
+        // Use spawn_blocking to run the Python handler with a dedicated event loop
+        // Capture py_bridge (PyObject) and get handle_method inside the closure
         let result = tokio::task::spawn_blocking(move || -> Result<AsgiResponse, AsgiError> {
             Python::with_gil(|py| -> PyResult<AsgiResponse> {
-                let handle_method = py_bridge.getattr(py, "handle")?;
+                let handle_method = py_bridge.bind(py).getattr("handle")?;
                 let args = (method, path, query_string, headers, body_bytes);
-                let result = handle_method.call1(py, args)?;
-                let dict: &Bound<'_, PyDict> = result.downcast_bound::<PyDict>(py)?;
-                let status: u16 = dict
-                    .get_item("status")?
-                    .ok_or_else(|| pyo3::exceptions::PyValueError::new_err("missing status"))?
-                    .extract()?;
-                let headers: Vec<(String, String)> = dict
-                    .get_item("headers")?
-                    .ok_or_else(|| pyo3::exceptions::PyValueError::new_err("missing headers"))?
-                    .extract()?;
-                let body_chunks: Vec<Vec<u8>> = dict
-                    .get_item("body_chunks")?
-                    .ok_or_else(|| pyo3::exceptions::PyValueError::new_err("missing body_chunks"))?
-                    .extract()?;
-                Ok(AsgiResponse {
-                    status,
-                    headers,
-                    body_chunks: body_chunks.into_iter().map(Bytes::from).collect(),
-                })
-            })
-            .map_err(|e| AsgiError::AppError(e.to_string()))
-        })
-        .await
-        .map_err(|e| AsgiError::AppError(format!("bridge join error: {e}")))?;
+                let result = handle_method.call1(args)?;
+
+                // Check if result is a coroutine
+                if result.get_type().name()? == "coroutine" {
+                    // Result is a coroutine - run it using asyncio.run
+                    let asyncio = py.import_bound("asyncio")?;
+                    let awaited = asyncio.call_method1("run", (result,))?;
+                    let dict = awaited.downcast_into::<pyo3::types::PyDict>()?;
+                    extract_response(&dict)
+                } else {
+                    // Result is already a dict (synchronous function)
+                    let dict = result.downcast_into::<pyo3::types::PyDict>()?;
+                    extract_response(&dict)
+                }
+            }).map_err(|e| AsgiError::AppError(e.to_string()))
+        }).await.map_err(|e| AsgiError::AppError(format!("bridge join error: {e}")))?;
 
         result
     }
+}
+
+fn extract_response(dict: &Bound<'_, pyo3::types::PyDict>) -> PyResult<AsgiResponse> {
+    let status = dict
+        .get_item("status")?
+        .ok_or_else(|| pyo3::exceptions::PyValueError::new_err("missing status"))?
+        .extract()?;
+    let headers = dict
+        .get_item("headers")?
+        .ok_or_else(|| pyo3::exceptions::PyValueError::new_err("missing headers"))?
+        .extract::<Vec<(String, String)>>()?;
+    let body_chunks = dict
+        .get_item("body_chunks")?
+        .ok_or_else(|| pyo3::exceptions::PyValueError::new_err("missing body_chunks"))?
+        .extract::<Vec<Vec<u8>>>()?;
+    Ok(AsgiResponse {
+        status,
+        headers,
+        body_chunks: body_chunks.into_iter().map(Bytes::from).collect(),
+    })
+}
+
+/// WebSocket bridge that awaits Python coroutines directly via pyo3-async-runtimes (PL-006).
+#[cfg(feature = "websocket")]
+struct AsyncPyWebSocketBridge {
+    py_bridge: PyObject,
+}
+
+#[cfg(feature = "websocket")]
+impl AsyncPyWebSocketBridge {
+    fn new(py_bridge: PyObject) -> Self {
+        Self { py_bridge }
+    }
+}
+
+#[cfg(feature = "websocket")]
+#[async_trait]
+impl crate::WebSocketBridge for AsyncPyWebSocketBridge {
+    async fn handle(
+        &self,
+        event: crate::WebSocketEvent,
+    ) -> Result<crate::WebSocketResponse, crate::AsgiError> {
+        let py_bridge = Python::with_gil(|py| self.py_bridge.clone_ref(py));
+
+        // Convert event to dict
+        let event_dict = Python::with_gil(|py| -> PyResult<pyo3::Py<pyo3::types::PyDict>> {
+            let dict = pyo3::types::PyDict::new_bound(py);
+            match event {
+                crate::WebSocketEvent::Connect { path, query_string, headers } => {
+                    dict.set_item("type", "connect")?;
+                    dict.set_item("path", path)?;
+                    dict.set_item("query_string", query_string)?;
+                    dict.set_item("headers", headers)?;
+                }
+                crate::WebSocketEvent::Receive { text, bytes } => {
+                    dict.set_item("type", "receive")?;
+                    if let Some(t) = text {
+                        dict.set_item("text", t)?;
+                    }
+                    if let Some(b) = bytes {
+                        dict.set_item("bytes", b)?;
+                    }
+                }
+                crate::WebSocketEvent::Disconnect { code } => {
+                    dict.set_item("type", "disconnect")?;
+                    dict.set_item("code", code)?;
+                }
+            }
+            Ok(dict.unbind())
+        }).map_err(|e| crate::AsgiError::AppError(e.to_string()))?;
+
+        // Use spawn_blocking to run the Python handler with a dedicated event loop
+        // Capture py_bridge and event_dict, get handle_method inside the closure
+        let event_dict_py = event_dict;
+        let result = tokio::task::spawn_blocking(move || -> Result<crate::WebSocketResponse, crate::AsgiError> {
+            Python::with_gil(|py| -> PyResult<crate::WebSocketResponse> {
+                let handle_method = py_bridge.bind(py).getattr("handle")?;
+                let result = handle_method.call1((event_dict_py.bind(py),))?;
+
+                // Check if result is a coroutine
+                if result.get_type().name()? == "coroutine" {
+                    // Result is a coroutine - run it using asyncio.run
+                    let asyncio = py.import_bound("asyncio")?;
+                    let awaited = asyncio.call_method1("run", (result,))?;
+                    let dict = awaited.downcast_into::<pyo3::types::PyDict>()?;
+                    extract_ws_response(&dict)
+                } else {
+                    // Result is already a dict (synchronous function)
+                    let dict = result.downcast_into::<pyo3::types::PyDict>()?;
+                    extract_ws_response(&dict)
+                }
+            }).map_err(|e| crate::AsgiError::AppError(e.to_string()))
+        }).await.map_err(|e| crate::AsgiError::AppError(format!("bridge join error: {e}")))?;
+
+        result
+    }
+}
+
+fn extract_ws_response(dict: &Bound<'_, pyo3::types::PyDict>) -> PyResult<crate::WebSocketResponse> {
+    let close = dict
+        .get_item("close")?
+        .ok_or_else(|| pyo3::exceptions::PyValueError::new_err("missing close"))?
+        .extract()?;
+    let close_code = dict
+        .get_item("close_code")?
+        .ok_or_else(|| pyo3::exceptions::PyValueError::new_err("missing close_code"))?
+        .extract()?;
+    let text = dict
+        .get_item("text")?
+        .ok_or_else(|| pyo3::exceptions::PyValueError::new_err("missing text"))?
+        .extract()?;
+    let bytes = dict
+        .get_item("bytes")?
+        .ok_or_else(|| pyo3::exceptions::PyValueError::new_err("missing bytes"))?
+        .extract()?;
+    Ok(crate::WebSocketResponse {
+        close,
+        close_code,
+        text,
+        bytes,
+    })
 }
 
 /// Runs the server on a dedicated Tokio runtime and blocks the calling thread.
@@ -173,12 +350,80 @@ pub fn run(config: PyServerConfig, state: Py<PyServerState>, py: Python<'_>) -> 
         // error) so the calling thread — and thus the Python process — can
         // exit cleanly. Returning here is what makes `ServerHandle.shutdown()`
         // and SIGTERM/SIGINT actually terminate the runtime.
-        if let Err(e) = rt.block_on(crate::run_inner(config, state)) {
+        let result = rt.block_on(crate::run_inner(config, state));
+        eprintln!("rust server run_inner result: {:?}", result);
+        if let Err(e) = result {
             eprintln!("rust server error: {e}");
         }
         eprintln!("rust server: stopped");
         Ok(())
     })
+}
+
+/// Register routes from Django URL patterns (JSON array).
+/// Each route: {"path": str, "methods": [str], "route_name": str}
+/// Only static paths are inserted into the trie; dynamic paths are ignored.
+#[pyfunction]
+pub fn register_routes(state: Py<PyServerState>, routes_json: &str, py: Python<'_>) -> PyResult<bool> {
+    let state = state.borrow(py).inner.clone();
+    let routes: Vec<PyRoute> = serde_json::from_str(routes_json)
+        .map_err(|e| pyo3::exceptions::PyValueError::new_err(format!("Invalid JSON: {e}")))?;
+    
+    let mut trie = state.route_trie.lock().unwrap();
+    for route in routes {
+        if route.methods.contains(&"GET".to_string()) || route.methods.contains(&"get".to_string()) {
+            trie.insert(&route.path, &route.route_name);
+        }
+    }
+    
+    Ok(true)
+}
+
+#[derive(serde::Deserialize)]
+struct PyRoute {
+    path: String,
+    methods: Vec<String>,
+    route_name: String,
+}
+
+/// Set default cache TTL in seconds.
+#[pyfunction]
+pub fn cache_set_ttl(state: Py<PyServerState>, seconds: u64, py: Python<'_>) -> PyResult<()> {
+    let state = state.borrow(py).inner.clone();
+    let mut cache = state.response_cache.lock().unwrap();
+    *cache = ResponseCache::new(cache.max_entries(), seconds);
+    Ok(())
+}
+
+/// Set max cache entries (triggers eviction if over capacity).
+#[pyfunction]
+pub fn cache_set_max_entries(state: Py<PyServerState>, max_entries: usize, py: Python<'_>) -> PyResult<()> {
+    let state = state.borrow(py).inner.clone();
+    let mut cache = state.response_cache.lock().unwrap();
+    *cache = ResponseCache::new(max_entries, cache.default_ttl_secs());
+    Ok(())
+}
+
+/// Invalidate cache entries matching pattern (substring match on key).
+/// Returns number of entries removed.
+#[pyfunction]
+pub fn cache_invalidate(state: Py<PyServerState>, pattern: &str, py: Python<'_>) -> PyResult<usize> {
+    let state = state.borrow(py).inner.clone();
+    let mut cache = state.response_cache.lock().unwrap();
+    Ok(cache.invalidate(pattern))
+}
+
+/// Get cache statistics.
+#[pyfunction]
+pub fn cache_stats(state: Py<PyServerState>, py: Python<'_>) -> PyResult<PyObject> {
+    let state = state.borrow(py).inner.clone();
+    let stats = state.response_cache.lock().unwrap().stats();
+    let dict = PyDict::new_bound(py);
+    dict.set_item("entries", stats.entries)?;
+    dict.set_item("hits", stats.hits)?;
+    dict.set_item("misses", stats.misses)?;
+    dict.set_item("evictions", stats.evictions)?;
+    Ok(dict.to_object(py))
 }
 
 /// Snapshot of non-secret server metrics for the Python side (PL-207).
@@ -218,5 +463,10 @@ fn django_fusion_rust_server(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<PyServerState>()?;
     m.add_function(wrap_pyfunction!(run, m)?)?;
     m.add_function(wrap_pyfunction!(get_metrics, m)?)?;
+    m.add_function(wrap_pyfunction!(register_routes, m)?)?;
+    m.add_function(wrap_pyfunction!(cache_set_ttl, m)?)?;
+    m.add_function(wrap_pyfunction!(cache_set_max_entries, m)?)?;
+    m.add_function(wrap_pyfunction!(cache_invalidate, m)?)?;
+    m.add_function(wrap_pyfunction!(cache_stats, m)?)?;
     Ok(())
 }

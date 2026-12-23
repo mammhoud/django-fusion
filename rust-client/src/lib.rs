@@ -3,10 +3,37 @@
 //! Exposes a small synchronous API used by the Python adapter in
 //! `django_fusion/core/http_client_rust.py`. The Python side owns the
 //! `HttpBackend` protocol contract; this crate only performs the HTTP call.
+//!
+//! Key design: persistent Tokio runtime + pooled reqwest Client to avoid
+//! per-request runtime/client creation overhead (measured 20 errors vs httpx 2
+//! under 20-way concurrency in PL-184 performance report).
 
+use once_cell::sync::Lazy;
 use pyo3::prelude::*;
+use reqwest::Client as ReqwestClient;
 use std::collections::HashMap;
 use std::time::Duration;
+use tokio::runtime::Runtime;
+
+/// Global Tokio runtime — created once at module load.
+/// This avoids the per-request runtime creation that caused high error rates.
+static RUNTIME: Lazy<Runtime> = Lazy::new(|| {
+    tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+        .expect("Failed to create Tokio runtime for django_fusion_rust_client")
+});
+
+/// Global pooled reqwest client — reused across all requests.
+/// Connection pooling, keep-alive, and TLS session reuse depend on this.
+static HTTP_CLIENT: Lazy<ReqwestClient> = Lazy::new(|| {
+    ReqwestClient::builder()
+        .pool_max_idle_per_host(16)
+        .pool_idle_timeout(Duration::from_secs(90))
+        .tcp_keepalive(Duration::from_secs(60))
+        .build()
+        .expect("Failed to create pooled reqwest Client")
+});
 
 /// Result of one outbound request: (status_code, headers, body_bytes).
 #[pyfunction]
@@ -20,35 +47,35 @@ fn request(
     headers: Option<HashMap<String, String>>,
     verify_tls: bool,
 ) -> PyResult<(u16, Vec<(String, String)>, Vec<u8>)> {
+    // verify_tls is kept for API compatibility but the global pooled client
+    // uses built-in root certs; per-request TLS config is not supported.
+    let _ = verify_tls;
     // Own every borrowed value so the blocking call can run with the GIL
-    // released. Holding the GIL across ``block_on`` starves the tokio worker
+    // released. Holding the GIL across `block_on` starves the tokio worker
     // threads and makes requests time out.
     let method = method.to_uppercase();
     let url = url.to_string();
     let owned_body: Option<Vec<u8>> = body.map(|b| b.to_vec());
+    let owned_headers = headers;
 
     let result = py.allow_threads(move || -> Result<(u16, Vec<(String, String)>, Vec<u8>), String> {
-        let rt = tokio::runtime::Runtime::new().map_err(|e| format!("tokio runtime: {e}"))?;
         let timeout = Duration::from_secs_f64(timeout_seconds.max(0.001));
 
-        rt.block_on(async {
-            let client = reqwest::Client::builder()
-                .timeout(timeout)
-                .tls_built_in_root_certs(verify_tls)
-                .build()
-                .map_err(|e| format!("client build: {e}"))?;
-
+        RUNTIME.block_on(async {
+            // Use the global pooled client with per-request timeout override
             let mut builder = match method.as_str() {
-                "GET" => client.get(&url),
-                "POST" => client.post(&url),
-                "PUT" => client.put(&url),
-                "PATCH" => client.patch(&url),
-                "DELETE" => client.delete(&url),
-                "HEAD" => client.head(&url),
+                "GET" => HTTP_CLIENT.get(&url),
+                "POST" => HTTP_CLIENT.post(&url),
+                "PUT" => HTTP_CLIENT.put(&url),
+                "PATCH" => HTTP_CLIENT.patch(&url),
+                "DELETE" => HTTP_CLIENT.delete(&url),
+                "HEAD" => HTTP_CLIENT.head(&url),
                 other => return Err(format!("unsupported method: {other}")),
             };
 
-            if let Some(h) = headers {
+            builder = builder.timeout(timeout);
+
+            if let Some(h) = owned_headers {
                 let mut header_map = reqwest::header::HeaderMap::new();
                 for (k, v) in h {
                     if let (Ok(name), Ok(value)) = (

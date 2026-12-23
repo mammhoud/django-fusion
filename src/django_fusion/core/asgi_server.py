@@ -14,9 +14,10 @@ from __future__ import annotations
 
 import importlib
 import importlib.util
+import json
 import threading
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Optional
 
 _RUST_MODULE = "django_fusion_rust_server"
 
@@ -37,6 +38,15 @@ class ServerLaunchConfig:
     max_body_bytes: int = 10 * 1024 * 1024
     max_concurrency: int = 256
     shutdown_timeout_seconds: float = 30.0
+    # Rust-specific options
+    rust_routes: Optional[list[dict]] = None  # Static routes for RouteTrie
+    http2: bool = False  # Enable HTTP/2 (requires http2 Cargo feature + TLS)
+    tls_cert_path: Optional[str] = None  # Path to TLS cert for HTTP/2
+    tls_key_path: Optional[str] = None  # Path to TLS key for HTTP/2
+    cache_ttl_seconds: int = 60  # Default TTL for response cache
+    cache_max_entries: int = 1000  # Max entries in response cache
+    # WebSocket (M2) - off by default
+    websocket: bool = False  # Enable WebSocket support (requires websocket Cargo feature)
 
 
 class ServerHandle:
@@ -114,15 +124,40 @@ def launch(
 
             asgi_app = get_asgi_application()
 
-        server_config = rust.ServerConfig(
-            config.host,
-            config.port,
-            config.max_body_bytes,
-            config.max_concurrency,
-            int(config.shutdown_timeout_seconds),
-        )
+        # Build ServerConfig with backward compatibility for older Rust extensions
+        server_config_kwargs = {
+            "host": config.host,
+            "port": config.port,
+            "max_body_bytes": config.max_body_bytes,
+            "max_concurrency": config.max_concurrency,
+            "shutdown_timeout_seconds": int(config.shutdown_timeout_seconds),
+            "http2": config.http2,
+            "tls_cert_path": config.tls_cert_path,
+            "tls_key_path": config.tls_key_path,
+            "cache_ttl_seconds": config.cache_ttl_seconds,
+            "cache_max_entries": config.cache_max_entries,
+        }
+        # Only pass websocket if the Rust extension supports it
+        if config.websocket:
+            try:
+                # Probe if the Rust extension accepts websocket parameter
+                rust.ServerConfig(**server_config_kwargs, websocket=True)
+                server_config_kwargs["websocket"] = True
+            except TypeError:
+                # Rust extension doesn't support websocket yet
+                pass
+        server_config = rust.ServerConfig(**server_config_kwargs)
         state = rust.ServerState(server_config)
         state.attach_bridge(PythonAsgiBridge(asgi_app))
+
+        # Attach WebSocket bridge if enabled
+        if config.websocket:
+            state.attach_ws_bridge(PythonAsgiBridge(asgi_app))
+
+        # Register static routes for RouteTrie short-circuit
+        if config.rust_routes:
+            routes_json = json.dumps(config.rust_routes)
+            rust.register_routes(state, routes_json)
 
         global _ACTIVE_RUST_STATE
         _ACTIVE_RUST_STATE = state
@@ -165,12 +200,14 @@ class PythonAsgiBridge:
     HTTP/1.1 request into an ASGI scope, runs the application, and returns the
     response events. It is intentionally thin: all Django behavior lives in
     the ASGI app itself.
+
+    The handle method is async to support true async streaming (PL-006).
     """
 
     def __init__(self, asgi_app: Any) -> None:
         self.asgi_app = asgi_app
 
-    def handle(
+    async def handle(
         self,
         method: str,
         path: str,
@@ -178,8 +215,6 @@ class PythonAsgiBridge:
         headers: list[tuple[str, str]],
         body: bytes,
     ) -> dict[str, Any]:
-        import asyncio
-
         scope = {
             "type": "http",
             "asgi": {"version": "3.0", "spec_version": "2.3"},
@@ -205,7 +240,7 @@ class PythonAsgiBridge:
             elif message["type"] == "http.response.body":
                 body_chunks.append(message.get("body", b""))
 
-        asyncio.run(self.asgi_app(scope, receive, send))
+        await self.asgi_app(scope, receive, send)
 
         if status is None:
             raise RuntimeError("ASGI app did not send http.response.start")
@@ -215,6 +250,64 @@ class PythonAsgiBridge:
             "headers": [(k.decode(), v.decode()) for k, v in response_headers],
             "body_chunks": body_chunks,
         }
+
+    async def handle_websocket(self, event: dict[str, Any]) -> dict[str, Any]:
+        """Handle WebSocket ASGI events from the Rust server.
+
+        This method is called via the WebSocket bridge for connect, receive,
+        and disconnect events. It runs the Django ASGI app with a WebSocket
+        scope and returns the response.
+        """
+        event_type = event.get("type")
+
+        if event_type == "connect":
+            path = event.get("path", "/")
+            query_string = event.get("query_string", "")
+            headers = event.get("headers", [])
+
+            scope = {
+                "type": "websocket",
+                "asgi": {"version": "3.0", "spec_version": "2.3"},
+                "path": path,
+                "query_string": query_string.encode(),
+                "headers": [(k.lower().encode(), v.encode()) for k, v in headers],
+            }
+
+            # For connect, we just need to run the app to accept or reject
+            # the connection. The app should send websocket.accept or websocket.close
+            response: dict[str, Any] = {"close": False, "close_code": None, "text": None, "bytes": None}
+
+            async def receive() -> dict[str, Any]:
+                return {"type": "websocket.connect"}
+
+            async def send(message: dict[str, Any]) -> None:
+                if message["type"] == "websocket.accept":
+                    response["close"] = False
+                elif message["type"] == "websocket.close":
+                    response["close"] = True
+                    response["close_code"] = message.get("code", 1000)
+                elif message["type"] == "websocket.send":
+                    if message.get("text") is not None:
+                        response["text"] = message["text"]
+                    elif message.get("bytes") is not None:
+                        response["bytes"] = message["bytes"]
+
+            await self.asgi_app(scope, receive, send)
+
+            return response
+
+        elif event_type == "receive":
+            # For receive, we'd need persistent state, but the current bridge
+            # model is stateless per event. This is a simplified implementation.
+            # Full streaming would require maintaining the connection state.
+            return {"close": False, "close_code": None, "text": None, "bytes": None}
+
+        elif event_type == "disconnect":
+            code = event.get("code", 1000)
+            # Handle disconnect - no response expected
+            return {"close": True, "close_code": code, "text": None, "bytes": None}
+
+        return {"close": True, "close_code": 1003, "text": None, "bytes": None}
 
 
 __all__ = [

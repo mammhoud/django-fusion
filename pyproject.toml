@@ -60,6 +60,7 @@ test = [
     "pytest-django",
     "pytest-cov",
     "hypothesis",
+    "pytest-asyncio",
 ]
 dev = [
     "build",

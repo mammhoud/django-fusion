@@ -262,6 +262,7 @@ The library docs live in [`docs/`](docs/INDEX.md) with stable `DF-0NN` IDs.
 | [DF-037](docs/37-cookbook.md) | Cookbook (40+ recipes) |
 | [DF-038](docs/38-diagnostics.md) | Diagnostics |
 | [DF-039](docs/39-migration-guide.md) | Migration guide |
+| [DF-040](docs/40-rust-backends.md) | Optional Rust backends |
 
 ## Author & contact
 

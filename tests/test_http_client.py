@@ -233,7 +233,7 @@ class TestLocalServerIntegration:
         from django_fusion.core.http_client import HttpxBackend
 
         backend = HttpxBackend()
-        client = Client(base_url=base, backend=backend, timeout=5.0)
+        client = Client(base_url=base, backend=backend, timeout=5.0, allow_private_ips=True)
         with client:
             r1 = client.get("/a")
             r2 = client.get("/b")
@@ -248,7 +248,7 @@ class TestLocalServerIntegration:
         from django_fusion.core.http_client import HttpxBackend
 
         backend = HttpxBackend()
-        client = Client(base_url=base, backend=backend, follow_redirects=False)
+        client = Client(base_url=base, backend=backend, follow_redirects=False, allow_private_ips=True)
         resp = client.get("/redirect")
         assert resp.status_code == 302
         client.close()
@@ -291,3 +291,69 @@ class TestClientMetrics:
         blob = json_lib.dumps(snap)
         assert "SUPERSECRET" not in blob
         assert "secret-path" not in blob
+
+
+class TestSSRFProtection:
+    """Tests for SSRF (Server-Side Request Forgery) protection."""
+
+    def test_blocks_localhost_ipv4(self):
+        backend = StubBackend(Response(status_code=200, content=b"ok"))
+        client = _client(backend)
+        with pytest.raises(HttpClientConnectionError, match="SSRF protection"):
+            client.get("http://127.0.0.1:8080/")
+
+    def test_blocks_private_rfc1918_10(self):
+        backend = StubBackend(Response(status_code=200, content=b"ok"))
+        client = _client(backend)
+        with pytest.raises(HttpClientConnectionError, match="SSRF protection"):
+            client.get("http://10.0.0.1:8080/")
+
+    def test_blocks_private_rfc1918_172(self):
+        backend = StubBackend(Response(status_code=200, content=b"ok"))
+        client = _client(backend)
+        with pytest.raises(HttpClientConnectionError, match="SSRF protection"):
+            client.get("http://172.16.0.1:8080/")
+
+    def test_blocks_private_rfc1918_192(self):
+        backend = StubBackend(Response(status_code=200, content=b"ok"))
+        client = _client(backend)
+        with pytest.raises(HttpClientConnectionError, match="SSRF protection"):
+            client.get("http://192.168.1.1:8080/")
+
+    def test_blocks_link_local(self):
+        backend = StubBackend(Response(status_code=200, content=b"ok"))
+        client = _client(backend)
+        with pytest.raises(HttpClientConnectionError, match="SSRF protection"):
+            client.get("http://169.254.169.254/")
+
+    def test_blocks_metadata_hostname(self):
+        backend = StubBackend(Response(status_code=200, content=b"ok"))
+        client = _client(backend)
+        with pytest.raises(HttpClientConnectionError, match="SSRF protection"):
+            client.get("http://metadata.google.internal/")
+
+    def test_allows_public_ips(self):
+        backend = StubBackend(Response(status_code=200, content=b"ok"))
+        client = _client(backend)
+        # This should not raise (Google DNS)
+        url = client._url("http://8.8.8.8/")
+        assert url == "http://8.8.8.8/"
+
+    def test_allow_private_ips_bypasses_protection(self):
+        backend = StubBackend(Response(status_code=200, content=b"ok"))
+        client = _client(backend, allow_private_ips=True)
+        # Should not raise when allow_private_ips=True
+        url = client._url("http://127.0.0.1:8080/")
+        assert url == "http://127.0.0.1:8080/"
+
+    def test_blocks_ipv6_loopback(self):
+        backend = StubBackend(Response(status_code=200, content=b"ok"))
+        client = _client(backend)
+        with pytest.raises(HttpClientConnectionError, match="SSRF protection"):
+            client.get("http://[::1]:8080/")
+
+    def test_blocks_ipv6_ula(self):
+        backend = StubBackend(Response(status_code=200, content=b"ok"))
+        client = _client(backend)
+        with pytest.raises(HttpClientConnectionError, match="SSRF protection"):
+            client.get("http://[fd00::1]:8080/")
