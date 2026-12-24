@@ -38,8 +38,9 @@ from django.template.loader import render_to_string
 from django_fusion.routes.rendering.approach import resolve_approach
 from django_fusion.routes.rendering.renderers import fusion_json_response
 from django_fusion.routes.rendering.session import FusionCodec
+from django_fusion.integrations.inertia.middleware import HandleInertiaRequests
 
-__all__ = ["fusion_view", "dual_mode"]
+__all__ = ["fusion_view", "dual_mode", "inertia_view"]
 
 
 def fusion_view(
@@ -131,3 +132,59 @@ def fusion_view(
 
 # Backwards-friendly alias: the plugin name used across the docs.
 dual_mode = fusion_view
+
+
+def inertia_view(
+    *,
+    component: str,
+    require_auth: bool = False,
+    login_url: str = "/login/",
+) -> Callable[[Callable[..., Any]], Callable[..., HttpResponse]]:
+    """Decorate a plain function view to render an Inertia TSX component.
+
+    The wrapped view must return a plain Python object (dict / list / ORM
+    values) that becomes the Inertia page ``props``. The decorator builds the
+    full Inertia response (shared props + view props) via ``inertia_render``.
+
+    Usage::
+
+        from django_fusion.routes.rendering.decorators import inertia_view
+
+        @inertia_view(component="Dashboard")
+        def dashboard(request):
+            return {"stats": stats}
+
+    Keyword options:
+
+    * ``component`` — the Inertia TSX component name (e.g. ``"Dashboard"``).
+    * ``require_auth`` — redirect unauthenticated users to ``login_url``.
+    * ``login_url`` — login redirect target (defaults to ``"/login/"``).
+
+    The Inertia response carries ``X-Inertia: true`` and ``Vary: X-Inertia``
+    headers so the Inertia client recognises it. Shared props
+    (``appName``, ``authUser``, ``flashStatus``, ``csrfToken``, ``version``)
+    are merged automatically via ``HandleInertiaRequests.get_shared_props``.
+    """
+
+    def decorator(view_func: Callable[..., Any]) -> Callable[..., HttpResponse]:
+        @wraps(view_func)
+        def wrapper(request: HttpRequest, *args: Any, **kwargs: Any) -> HttpResponse:
+            from django.shortcuts import redirect
+
+            if require_auth and not request.user.is_authenticated:
+                return redirect(login_url)
+
+            result = view_func(request, *args, **kwargs)
+            if isinstance(result, HttpResponse):
+                return result
+
+            view_props = result if isinstance(result, dict) else {}
+            from django_fusion.integrations.inertia.views import inertia_render
+
+            shared = HandleInertiaRequests.get_shared_props(request)
+            props = {**shared, **view_props}
+            return inertia_render(request, component, props)
+
+        return wrapper
+
+    return decorator
