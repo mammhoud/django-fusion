@@ -117,3 +117,44 @@ jobs:
 
       - name: Run HTTP/1.1 conformance suite
         run: python -m pytest tests/test_asgi_server_contract.py::TestRustServerConformance -v
+
+  feature-combo:
+    name: feature-combo (http2 + websocket)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      # Build with both http2 and websocket features enabled (PL-006),
+      # then confirm HTTP/1.1 still compiles (default features unchanged).
+      - name: cargo check all feature combinations
+        working-directory: rust-server
+        run: |
+          cargo check --all-features
+          cargo check --no-default-features
+          cargo check --features websocket
+          cargo check --features http2
+
+      - name: Build rust-server wheel with http2 + websocket
+        working-directory: rust-server
+        uses: PyO3/maturin-action@v1
+        with:
+          args: --release --out dist --interpreter 3.11 --features http2,websocket
+          manylinux: auto
+
+      - name: Install + import smoke test (combined features)
+        working-directory: rust-server
+        shell: bash
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install maturin
+          python -m pip install --find-links dist --no-index --no-deps django_fusion_rust_server
+          python -c "import django_fusion_rust_server as m; print('version', m.__version__); assert hasattr(m, 'run') and hasattr(m, 'ServerConfig') and hasattr(m, 'ServerState')"

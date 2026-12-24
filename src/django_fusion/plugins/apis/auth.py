@@ -400,3 +400,19 @@ class DjangoPermissionAdapter:
                 allowed = resolved_user.has_perm(perm)
             if not allowed:
                 raise ApiPermissionError(f"Permission denied: {perm}")
+
+    def has_permission(self, request: Any, view: Any = None) -> bool:
+        """DRF-style permission check: return True if allowed, False otherwise."""
+        try:
+            self.check(request)
+            return True
+        except ApiPermissionError:
+            return False
+
+    def has_object_permission(self, request: Any, view: Any = None, obj: Any = None) -> bool:
+        """DRF-style object-level permission check."""
+        try:
+            self.check(request, obj=obj)
+            return True
+        except ApiPermissionError:
+            return False
