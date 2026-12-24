@@ -91,6 +91,7 @@ class PipelineContext:
     template_path: str | None = None     # Template being rendered
     serving_mode: str | None = None      # Serving mode (django-template, astro-static, etc.)
     variant: str | None = None           # Active variant (light, dark, rtl, theme, brand)
+    dark_mode: bool | None = None        # Whether dark mode is active
     theme: str | None = None             # Active theme name
     brand: str | None = None             # Active brand name
 
@@ -538,17 +539,20 @@ class StackResolver:
         if context.direction == "rtl":
             variant_priority.append("rtl")
 
-        # 4. Theme variant
+        # 4. Theme variant (named theme key first, then generic "theme" key)
         if context.theme:
             variant_priority.append(context.theme)
+            variant_priority.append("theme")
 
-        # 5. Brand variant
+        # 5. Brand variant (named brand key first, then generic "brand" key)
         if context.brand:
             variant_priority.append(context.brand)
+            variant_priority.append("brand")
 
-        # 6. Tenant variant
+        # 6. Tenant variant (named tenant key first, then generic "tenant" key)
         if context.tenant:
             variant_priority.append(context.tenant)
+            variant_priority.append("tenant")
 
         # Find first matching variant
         for variant_key in variant_priority:
@@ -615,4 +619,6 @@ class StackResolver:
                 elif entry.type == AssetType.INLINE_JS:
                     bucket = "inline_js"
                 resolved.bottom[bucket].append(entry)
+            elif entry.type == AssetType.PRELOAD:
+                resolved.top["preload"].append(entry)
         return resolved

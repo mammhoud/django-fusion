@@ -17,6 +17,25 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 - Live-Rust-server conformance suite (`tests/test_asgi_server_contract.py`): `TestRustServerConformance` enabled against a live subprocess server, `TestPythonBridgeContract` for the Python bridge contract, and `ServerLaunchConfig` bounded defaults.
 - CI wheel build job (`.github/workflows/rust-server-wheels.yml`): cross-platform maturin builds, import smoke tests, and an HTTP/1.1 conformance run against the built `rust-server` wheel.
 
+### Added — CRUD permissions on FusionApiViewset (PL-007–PL-010)
+
+- `permission_classes` support on `FusionApiViewset`, checked in every HTTP handler.
+- Four permission classes: `BasePermission` (protocol), `IsAuthenticated`,
+  `DjangoModelPermissions`, `DjangoObjectPermissions`.
+- `check_permissions()` called in all HTTP handlers; `PermissionDenied`
+  converted to a 403 JSON response via `_forbidden()`.
+
+### Added — full-stack benchmarks, install matrix, security scanning, release gate (PL-011–PL-017)
+
+- `scripts/bench_http.py`: `--workload full-stack` mode (PL-011/012/013) measuring
+  Django middleware → auth → API framework → `FusionApiViewset` → view; uvicorn vs
+  Rust server comparison with wsgiref baseline; p50/p95/p99, throughput, CPU, RSS.
+- `scripts/clean_install_matrix.py` (PL-014): clean `pip install` verification for
+  all extras combinations (`base`, `httpx`, `api`, `tables`, `rust-server`, `all`).
+- CI: `pip-audit` (Python deps, PL-015) and `cargo audit` (Rust deps, PL-016).
+- Makefile: `make verify` (PL-017) runs `test`, `lint`, `cargo check`, `dist`,
+  `check-dist` as a single release gate.
+
 ### Added — interactive runtime (HTMX + Alpine)
 
 - Unified `FUSION_INTERACTIVE` configuration with presets, deep merge with `FUSION_HTMX`/`FUSION_ALPINE`, validation, and `window.__FUSION_INTERACTIVE__` bootstrap.

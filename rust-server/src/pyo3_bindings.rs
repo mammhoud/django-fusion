@@ -156,10 +156,11 @@ impl PyServerState {
     }
 }
 
-/// Async bridge that uses spawn_blocking with a Python event loop for true async integration (PL-006).
+/// Async bridge that uses pyo3_async_runtimes to run Python async handlers
+/// directly on the Tokio runtime (PL-001 decision).
 ///
 /// This allows Python ASGI apps to stream responses by running async handlers
-/// in a blocking thread with a dedicated event loop.
+/// on the Tokio thread with the GIL held via future_into_py.
 struct AsyncPyAsgiBridge {
     py_bridge: PyObject,
 }
@@ -183,30 +184,35 @@ impl AsgiBridge for AsyncPyAsgiBridge {
         let py_bridge = Python::with_gil(|py| self.py_bridge.clone_ref(py));
         let body_bytes = body.to_vec();
 
-        // Use spawn_blocking to run the Python handler with a dedicated event loop
-        // Capture py_bridge (PyObject) and get handle_method inside the closure
-        let result = tokio::task::spawn_blocking(move || -> Result<AsgiResponse, AsgiError> {
-            Python::with_gil(|py| -> PyResult<AsgiResponse> {
-                let handle_method = py_bridge.bind(py).getattr("handle")?;
-                let args = (method, path, query_string, headers, body_bytes);
-                let result = handle_method.call1(args)?;
+        // Use pyo3_async_runtimes::tokio::run to run the Python async handler on the Python event loop
+        // run() returns PyResult<T> directly, avoiding lifetime issues with future_into_py
+        let any = Python::with_gil(|py| {
+            pyo3_async_runtimes::tokio::run(py, async move {
+                Python::with_gil(|py| -> PyResult<PyObject> {
+                    let handle_method = py_bridge.bind(py).getattr("handle")?;
+                    let args = (method, path, query_string, headers, body_bytes);
+                    let result = handle_method.call1(args)?;
 
-                // Check if result is a coroutine
-                if result.get_type().name()? == "coroutine" {
-                    // Result is a coroutine - run it using asyncio.run
-                    let asyncio = py.import_bound("asyncio")?;
-                    let awaited = asyncio.call_method1("run", (result,))?;
-                    let dict = awaited.downcast_into::<pyo3::types::PyDict>()?;
-                    extract_response(&dict)
-                } else {
-                    // Result is already a dict (synchronous function)
-                    let dict = result.downcast_into::<pyo3::types::PyDict>()?;
-                    extract_response(&dict)
-                }
-            }).map_err(|e| AsgiError::AppError(e.to_string()))
-        }).await.map_err(|e| AsgiError::AppError(format!("bridge join error: {e}")))?;
+                    if result.get_type().name()? == "coroutine" {
+                        let asyncio = py.import_bound("asyncio")?;
+                        let awaited = asyncio.call_method1("run", (result,))?;
+                        let dict = awaited.downcast_into::<pyo3::types::PyDict>()?;
+                        Ok(dict.to_object(py))
+                    } else {
+                        let dict = result.downcast_into::<pyo3::types::PyDict>()?;
+                        Ok(dict.to_object(py))
+                    }
+                }).map_err(|e| pyo3::exceptions::PyRuntimeError::new_err(e.to_string()))
+            })
+        }).map_err(|e| AsgiError::AppError(e.to_string()))?;
 
-        result
+        // Downcast to PyDict and extract AsgiResponse
+        let response = Python::with_gil(|py| -> PyResult<AsgiResponse> {
+            let any_bound = any.bind(py);
+            let dict = any_bound.downcast::<pyo3::types::PyDict>()?;
+            extract_response(dict)
+        }).map_err(|e| AsgiError::AppError(e.to_string()))?;
+        Ok(response)
     }
 }
 
@@ -230,7 +236,7 @@ fn extract_response(dict: &Bound<'_, pyo3::types::PyDict>) -> PyResult<AsgiRespo
     })
 }
 
-/// WebSocket bridge that awaits Python coroutines directly via pyo3-async-runtimes (PL-006).
+/// WebSocket bridge that awaits Python coroutines directly via pyo3-async-runtimes (PL-001 decision).
 #[cfg(feature = "websocket")]
 struct AsyncPyWebSocketBridge {
     py_bridge: PyObject,
@@ -279,30 +285,35 @@ impl crate::WebSocketBridge for AsyncPyWebSocketBridge {
             Ok(dict.unbind())
         }).map_err(|e| crate::AsgiError::AppError(e.to_string()))?;
 
-        // Use spawn_blocking to run the Python handler with a dedicated event loop
-        // Capture py_bridge and event_dict, get handle_method inside the closure
+        // Use pyo3_async_runtimes::tokio::run to run the Python async handler on the Python event loop
         let event_dict_py = event_dict;
-        let result = tokio::task::spawn_blocking(move || -> Result<crate::WebSocketResponse, crate::AsgiError> {
-            Python::with_gil(|py| -> PyResult<crate::WebSocketResponse> {
-                let handle_method = py_bridge.bind(py).getattr("handle")?;
-                let result = handle_method.call1((event_dict_py.bind(py),))?;
+        let any = Python::with_gil(|py| {
+            pyo3_async_runtimes::tokio::run(py, async move {
+                Python::with_gil(|py| -> PyResult<PyObject> {
+                    let handle_method = py_bridge.bind(py).getattr("handle")?;
+                    let result = handle_method.call1((event_dict_py.bind(py),))?;
 
-                // Check if result is a coroutine
-                if result.get_type().name()? == "coroutine" {
-                    // Result is a coroutine - run it using asyncio.run
-                    let asyncio = py.import_bound("asyncio")?;
-                    let awaited = asyncio.call_method1("run", (result,))?;
-                    let dict = awaited.downcast_into::<pyo3::types::PyDict>()?;
-                    extract_ws_response(&dict)
-                } else {
-                    // Result is already a dict (synchronous function)
-                    let dict = result.downcast_into::<pyo3::types::PyDict>()?;
-                    extract_ws_response(&dict)
-                }
-            }).map_err(|e| crate::AsgiError::AppError(e.to_string()))
-        }).await.map_err(|e| crate::AsgiError::AppError(format!("bridge join error: {e}")))?;
+                    // Check if result is a coroutine
+                    if result.get_type().name()? == "coroutine" {
+                        let asyncio = py.import_bound("asyncio")?;
+                        let awaited = asyncio.call_method1("run", (result,))?;
+                        let dict = awaited.downcast_into::<pyo3::types::PyDict>()?;
+                        Ok(dict.to_object(py))
+                    } else {
+                        let dict = result.downcast_into::<pyo3::types::PyDict>()?;
+                        Ok(dict.to_object(py))
+                    }
+                }).map_err(|e| pyo3::exceptions::PyRuntimeError::new_err(e.to_string()))
+            })
+        }).map_err(|e| crate::AsgiError::AppError(e.to_string()))?;
 
-        result
+        // Downcast to PyDict and extract WebSocketResponse
+        let response = Python::with_gil(|py| -> PyResult<crate::WebSocketResponse> {
+            let any_bound = any.bind(py);
+            let dict = any_bound.downcast::<pyo3::types::PyDict>()?;
+            extract_ws_response(dict)
+        }).map_err(|e| crate::AsgiError::AppError(e.to_string()))?;
+        Ok(response)
     }
 }
 

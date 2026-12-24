@@ -121,6 +121,17 @@ test:
 lint:
 	uv run --with ruff ruff check src tests
 
+# ── PL-017: full test + lint + build verification (release gate) ──────────────
+
+verify: test lint cargo-check dist check-dist
+
+cargo-check:
+	@echo "→ Running cargo check (rust-server)..."
+	@cd rust-server && cargo check 2>&1 | tail -5
+
+dist-check: dist check-dist
+	@echo "✅ Distribution built and metadata verified"
+
 # ── Release ───────────────────────────────────────────────────────────────────
 
 # Reads the version from pyproject.toml without importing the package, so it

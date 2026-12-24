@@ -6,6 +6,12 @@ subclass (or a settings entry) with the model, field projection, and write
 allowlist, and inherit tenant scoping, serialization, and the render-first /
 data-mode response contract from the ``apis`` plugin.
 
+Permissions
+-----------
+Viewsets support ``permission_classes`` — a tuple of callables (classes with
+``has_permission(request, view)`` and optionally ``has_object_permission(request, view, obj)``
+methods). The default is an empty tuple (no permission checks).
+
 Registry
 --------
 Viewsets can be registered in two equivalent ways:
@@ -35,11 +41,11 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from decimal import Decimal
-from typing import Any
+from typing import Any, Protocol
 
 from django.apps import apps as django_apps
 from django.conf import settings
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import models
 from django.http import HttpRequest, HttpResponse
 from django.urls import path
@@ -54,7 +60,131 @@ __all__ = [
     "get_api_viewset",
     "mount_api_viewsets",
     "api_viewset_registry",
+    "BasePermission",
+    "IsAuthenticated",
+    "DjangoModelPermissions",
+    "DjangoObjectPermissions",
 ]
+
+
+class BasePermission(Protocol):
+    """Base protocol for permission classes.
+
+    Permission classes must implement ``has_permission(request, view)`` and
+    optionally ``has_object_permission(request, view, obj)``.
+    """
+
+    def has_permission(self, request: HttpRequest, view: Any) -> bool:
+        """Return True if permission is granted, False otherwise."""
+        ...
+
+    def has_object_permission(self, request: HttpRequest, view: Any, obj: Any) -> bool:
+        """Return True if object-level permission is granted, False otherwise."""
+        return True
+
+
+class IsAuthenticated:
+    """Allow access only to authenticated users."""
+
+    def has_permission(self, request: HttpRequest, view: Any) -> bool:
+        return request.user and request.user.is_authenticated
+
+    def has_object_permission(self, request: HttpRequest, view: Any, obj: Any) -> bool:
+        return request.user and request.user.is_authenticated
+
+
+class DjangoModelPermissions:
+    """
+    Check Django model permissions for the view's model.
+
+    Maps HTTP methods to Django permission codenames:
+    - GET, HEAD, OPTIONS -> view_{model}
+    - POST -> add_{model}
+    - PUT, PATCH -> change_{model}
+    - DELETE -> delete_{model}
+
+    The model is derived from ``view.model`` (required on FusionApiViewset).
+    """
+
+    perms_map = {
+        "GET": ["%(app_label)s.view_%(model_name)s"],
+        "OPTIONS": ["%(app_label)s.view_%(model_name)s"],
+        "HEAD": ["%(app_label)s.view_%(model_name)s"],
+        "POST": ["%(app_label)s.add_%(model_name)s"],
+        "PUT": ["%(app_label)s.change_%(model_name)s"],
+        "PATCH": ["%(app_label)s.change_%(model_name)s"],
+        "DELETE": ["%(app_label)s.delete_%(model_name)s"],
+    }
+
+    def get_required_permissions(self, method: str, model: type[models.Model]) -> list[str]:
+        """
+        Given a model and an HTTP method, return the list of permission
+        codes that the user is required to have.
+        """
+        kwargs = {
+            "app_label": model._meta.app_label,
+            "model_name": model._meta.model_name,
+        }
+        method = method.upper()
+        if method not in self.perms_map:
+            raise MethodNotAllowed(method)
+        return [perm % kwargs for perm in self.perms_map[method]]
+
+    def has_permission(self, request: HttpRequest, view: Any) -> bool:
+        if not request.user or not request.user.is_authenticated:
+            return False
+
+        model = getattr(view, "model", None)
+        if model is None:
+            return True
+
+        perms = self.get_required_permissions(request.method, model)
+        return request.user.has_perms(perms)
+
+    def has_object_permission(self, request: HttpRequest, view: Any, obj: Any) -> bool:
+        if not request.user or not request.user.is_authenticated:
+            return False
+
+        model = getattr(view, "model", None)
+        if model is None:
+            return True
+
+        perms = self.get_required_permissions(request.method, model)
+        return request.user.has_perms(perms, obj)
+
+
+class DjangoObjectPermissions(DjangoModelPermissions):
+    """
+    Check Django object-level permissions.
+
+    This is the same as DjangoModelPermissions but uses object-level permission
+    checks (``user.has_perm(perm, obj)``) for all methods including list views.
+    For list views (GET without pk), it falls back to model-level permissions.
+    """
+
+    def has_permission(self, request: HttpRequest, view: Any) -> bool:
+        # For list views, fall back to model-level permissions
+        lookup_field = getattr(view, "lookup_field", "pk")
+        pk = view.kwargs.get(lookup_field) if hasattr(view, "kwargs") else None
+        if pk is None and request.method in ("GET", "HEAD", "OPTIONS"):
+            return super().has_permission(request, view)
+        return super().has_permission(request, view)
+
+    def has_object_permission(self, request: HttpRequest, view: Any, obj: Any) -> bool:
+        if not request.user or not request.user.is_authenticated:
+            return False
+
+        model = getattr(view, "model", None)
+        if model is None:
+            return True
+
+        perms = self.get_required_permissions(request.method, model)
+        return request.user.has_perms(perms, obj)
+
+
+class MethodNotAllowed(Exception):
+    """Raised when an HTTP method is not in the perms_map."""
+    pass
 
 
 # ---------------------------------------------------------------------------
@@ -119,6 +249,33 @@ class FusionApiViewset(View, APISViewMixin):
     ordering_fields: tuple[str, ...] = ()
     page_size: int = 100
     max_page_size: int = 500
+
+    # ------------------------------------------------------------------
+    # Permissions
+    # ------------------------------------------------------------------
+    permission_classes: tuple[type[BasePermission], ...] = ()
+
+    def get_permissions(self) -> list[BasePermission]:
+        """Instantiate and return the list of permissions that this view requires."""
+        return [permission() for permission in self.permission_classes]
+
+    def check_permissions(self, request: HttpRequest, obj: Any | None = None) -> None:
+        """
+        Check if the request should be permitted.
+
+        Raises PermissionDenied if any permission check fails.
+        """
+        for permission in self.get_permissions():
+            if obj is not None:
+                if not permission.has_object_permission(request, self, obj):
+                    self.permission_denied(request, message="You do not have permission to perform this action.")
+            else:
+                if not permission.has_permission(request, self):
+                    self.permission_denied(request, message="You do not have permission to perform this action.")
+
+    def permission_denied(self, request: HttpRequest, message: str = "Permission denied.") -> None:
+        """Raise PermissionDenied with a consistent message."""
+        raise PermissionDenied(message)
 
     # ------------------------------------------------------------------
     # Tenant scoping
@@ -280,11 +437,19 @@ class FusionApiViewset(View, APISViewMixin):
     # ------------------------------------------------------------------
 
     def get(self, request: HttpRequest, *args: Any, **kwargs: Any) -> HttpResponse:
+        try:
+            self.check_permissions(request)
+        except PermissionDenied:
+            return self._forbidden()
         pk = kwargs.get(self.lookup_field)
         if pk is not None:
             instance = self.get_queryset(request).filter(pk=pk).first()
             if instance is None:
                 return self._not_found()
+            try:
+                self.check_permissions(request, obj=instance)
+            except PermissionDenied:
+                return self._forbidden()
             return self.respond(request, self.serialize(instance), view_name=f"{self.__class__.__name__}.detail")
 
         queryset = self.apply_ordering(self.apply_filters(self.get_queryset(request), request), request)
@@ -307,6 +472,10 @@ class FusionApiViewset(View, APISViewMixin):
         )
 
     def post(self, request: HttpRequest, *args: Any, **kwargs: Any) -> HttpResponse:
+        try:
+            self.check_permissions(request)
+        except PermissionDenied:
+            return self._forbidden()
         data = self._body_json(request)
         if data is None:
             return self._bad_request("Request body must be valid JSON.")
@@ -329,6 +498,10 @@ class FusionApiViewset(View, APISViewMixin):
         instance = self.get_queryset(request).filter(pk=kwargs.get(self.lookup_field)).first()
         if instance is None:
             return self._not_found()
+        try:
+            self.check_permissions(request, obj=instance)
+        except PermissionDenied:
+            return self._forbidden()
         data = self._body_json(request)
         if data is None:
             return self._bad_request("Request body must be valid JSON.")
@@ -339,6 +512,13 @@ class FusionApiViewset(View, APISViewMixin):
         return self.respond(request, self.serialize(instance), view_name=f"{self.__class__.__name__}.update")
 
     def delete(self, request: HttpRequest, *args: Any, **kwargs: Any) -> HttpResponse:
+        instance = self.get_queryset(request).filter(pk=kwargs.get(self.lookup_field)).first()
+        if instance is None:
+            return self._not_found()
+        try:
+            self.check_permissions(request, obj=instance)
+        except PermissionDenied:
+            return self._forbidden()
         deleted, _ = self.get_queryset(request).filter(pk=kwargs.get(self.lookup_field)).delete()
         if not deleted:
             return self._not_found()
@@ -368,6 +548,11 @@ class FusionApiViewset(View, APISViewMixin):
         if isinstance(detail, str):
             return JsonResponse({"detail": detail}, status=400)
         return JsonResponse(detail, status=400)
+
+    def _forbidden(self) -> HttpResponse:
+        from django.http import JsonResponse
+
+        return JsonResponse({"detail": "Permission denied."}, status=403)
 
 
 # ---------------------------------------------------------------------------

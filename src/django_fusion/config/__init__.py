@@ -41,6 +41,14 @@ Usage::
     MODELS = settings.MODELS.registry
 """
 
+# Workspace presets for asset stacks (pure data, no Django import)
+from .presets import (  # noqa: E402
+    PRESET_CATALOG,
+    apply_preset,
+    get_preset,
+    list_presets,
+)
+
 # Alpine runtime settings (opt-in; see config.alpine)
 from .alpine import (  # noqa: E402
     AlpineSettings,
@@ -56,10 +64,14 @@ from .interactive import (  # noqa: E402
 )
 
 __all__ = [
+    "PRESET_CATALOG",
     "AlpineSettings",
     "InteractiveSettings",
+    "apply_preset",
     "get_alpine_settings",
     "get_interactive_settings",
+    "get_preset",
     "reset_alpine_settings",
+    "list_presets",
     "reset_interactive_settings",
 ]

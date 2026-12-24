@@ -247,7 +247,10 @@ def get_default_stacks_setting() -> list[str]:
     """
     try:
         from django.conf import settings
-        return getattr(settings, "FUSION_DEFAULT_STACKS", ["base"]) or ["base"]
+        if hasattr(settings, "FUSION_DEFAULT_STACKS"):
+            value = settings.FUSION_DEFAULT_STACKS
+            return list(value) if value else []
+        return ["base"]
     except Exception:
         return ["base"]
 

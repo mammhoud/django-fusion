@@ -148,6 +148,13 @@ DOCUMENTED_PATHS: list[tuple[str, str | None]] = [
     ("django_fusion.services.workflows", "WorkflowEngine"),
     ("django_fusion.fragments.analyzer.graph_export", "ComponentGraph"),
     ("django_fusion.plugins.designer.drafts", "generate_view_draft"),
+    # Asset stacks, presets, and auto-injection (REC-01)
+    ("django_fusion.config", "PRESET_CATALOG"),
+    ("django_fusion.config", "get_preset"),
+    ("django_fusion.config", "list_presets"),
+    ("django_fusion.config", "apply_preset"),
+    ("django_fusion.config.assets", "get_assets_auto_inject_setting"),
+    ("django_fusion.contrib.assets.context_processors", "fusion_assets_context"),
 ]
 
 

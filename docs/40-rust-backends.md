@@ -296,3 +296,67 @@ pytest tests/test_http_client_rust_pool.py -v    # 8 tests
 - [DF-009 Health checks](09-health.md) — `/health/` endpoint used by RouteTrie example
 - [DF-007 Configuration](07-configuration.md) — Dynaconf settings for server params
 - [DF-018 Render contract](18-render-contract.md) — `X-Served-By` header as render-mode signal
+
+## Benchmarks (PL-011 / PL-012 / PL-013)
+
+End-to-end Django request benchmarks live in `scripts/bench_http.py`. The script
+measures a real request through **Django middleware → auth → API framework →
+FusionApiViewset → view** and compares server transports:
+
+* **wsgiref** (stdlib) — the baseline Django app path, always available.
+* **uvicorn** — same Django app served by uvicorn (when installed).
+* **rust-server** — same app through the optional Rust ASGI transport (when built).
+
+Run::
+
+    python scripts/bench_http.py --workload full-stack --concurrency 10 --repeat 20
+    python scripts/bench_http.py --workload full-stack --format json > performance-report.json
+
+Results include p50/p95/p99 latency, mean/min/max, error counts, bytes sent/received,
+wall-clock time, and peak RSS. The pre-Bolt baseline reference (PL-013) is the
+wsgiref-served Django app: every new server transport must match or improve on its
+p50/p95/p99 before replacing it as the default path.
+
+### Pre-Bolt baseline reference (PL-013)
+
+The baseline is a `django_fusion.comp`-backed Django app with
+`SessionMiddleware` + `AuthenticationMiddleware`, serving `/api/groups/` through
+`FusionApiViewset` over `auth.Group` (no tenant scoping), run under wsgiref on
+an ephemeral localhost port. Warm-up: 10 requests. This is the reference every
+benchmark comparison is measured against.
+
+## Install matrix (PL-014)
+
+`scripts/clean_install_matrix.py` verifies `pip install django-fusion` works from
+a clean virtualenv for every extras combination:
+
+* `base` — no extras
+* `httpx` — `rust-client` (HTTPX transport)
+* `api` — `api` (PyJWT)
+* `tables` — `tables` (django-tables2)
+* `rust-server` — `rust-server`
+* `all` — `api`, `tables`, `rust-client`
+
+Run::
+
+    python scripts/clean_install_matrix.py --combo all
+
+Each combo creates a fresh venv (via `uv venv --seed`), installs django-fusion
+from the local source tree, verifies `import django_fusion`, and checks extras
+imports (httpx, PyJWT, django-tables2). Exit code is non-zero if any combo fails.
+
+## Security scanning (PL-015 / PL-016)
+
+Dependency vulnerability scanning is part of CI:
+
+| Scan | Covers | CI job |
+|------|--------|--------|
+| `pip-audit --desc` | Python dependencies | `pip-audit` |
+| `cargo audit` | Rust dependencies | `cargo-audit` |
+
+Both run on PRs and pushes to `generic`/`main`. A finding on a high/critical
+vulnerability fails the job; known false positives are allowlisted per-run.
+
+---
+
+## Related

@@ -27,6 +27,7 @@ class AssetType(str, Enum):
     INLINE_CSS = "inline_css"
     INLINE_JS = "inline_js"
     MODULEPRELOAD = "modulepreload"
+    PRELOAD = "preload"
 
 
 class AssetLayer(int, Enum):
@@ -220,7 +221,15 @@ class AssetStack:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> AssetStack:
-        """Deserialize from dictionary."""
+        """Deserialize from dictionary.
+
+        Unknown keys are ignored so preset/pipeline-specific configuration can
+        live beside a stack without breaking deserialization of the whole stack
+        map. Non-``false`` defaults are filled in by the dataclass.
+        """
+        from dataclasses import fields as _fields
+
+        data = dict(data)
         if "kind" in data and isinstance(data["kind"], str):
             data["kind"] = StackKind(data["kind"])
         if "layer" in data and isinstance(data["layer"], (str, int)):
@@ -235,7 +244,9 @@ class AssetStack:
                 k: [AssetEntry.from_dict(a) for a in v]
                 for k, v in data["variants"].items()
             }
-        return cls(**data)
+        known = {f.name for f in _fields(cls)}
+        filtered = {k: v for k, v in data.items() if k in known}
+        return cls(**filtered)
 
 
 @dataclass(slots=True)

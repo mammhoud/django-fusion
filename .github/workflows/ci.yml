@@ -15,6 +15,9 @@ on:
     branches: [generic, main]
   pull_request:
   workflow_dispatch:
+  schedule:
+    # Weekly dependency audit (PL-015 / PL-016)
+    - cron: "0 6 * * 1"
 
 concurrency:
   group: ci-${{ github.head_ref || github.ref }}
@@ -92,3 +95,41 @@ jobs:
 
       - name: Lint
         run: uv run --with ruff ruff check src tests
+
+  pip-audit:
+    name: pip-audit (Python deps)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Run pip-audit
+        # Fails on any known vulnerability in the synced test environment.
+        run: uv run --with pip-audit pip-audit --desc
+
+  cargo-audit:
+    name: cargo audit (Rust deps)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install cargo-audit
+        run: cargo install cargo-audit --locked
+
+      - name: Run cargo audit (rust-server)
+        working-directory: rust-server
+        run: cargo audit
+
+      - name: Run cargo audit (rust-client)
+        working-directory: rust-client
+        run: cargo audit

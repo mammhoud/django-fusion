@@ -40,6 +40,40 @@ path is Django-native; the full API reference is in
   project configuration; verify with
   `rg -n "django[_-]bolt|BoltAPI|build_bolt_auth" .`.
 
+## Unreleased — CRUD permissions on FusionApiViewset (PL-007–PL-010)
+
+**Non-breaking.** `permission_classes` is now supported on `FusionApiViewset`
+and is checked in every HTTP handler (`get`, `post`, `put`, `patch`, `delete`).
+Four permission classes ship: `BasePermission` (protocol), `IsAuthenticated`,
+`DjangoModelPermissions`, `DjangoObjectPermissions`. `PermissionDenied` is
+caught and converted to a 403 JSON response.
+
+No consumer action required unless you want to enforce permissions. Opt in::
+
+    class GroupViewset(FusionApiViewset):
+        model = Group
+        permission_classes = [IsAuthenticated, DjangoModelPermissions]
+        read_fields = ("id", "name")
+        write_fields = ("name",)
+        required_fields = ("name",)
+
+See [DF-005 Routing](05-routing.md) for the full `FusionApiViewset` reference.
+
+## Unreleased — Full-stack benchmarks, install matrix, security scanning (PL-011–PL-016)
+
+**Non-breaking.** These are tooling additions only; no consumer change required.
+
+- `scripts/bench_http.py` gains a `--workload full-stack` mode (PL-011/012/013)
+  that measures a real Django request through middleware → auth → API → view.
+  Compare server transports with `--server uvicorn` / `--server rust`.
+- `scripts/clean_install_matrix.py` (PL-014) verifies clean `pip install` for
+  all extras combinations (`base`, `httpx`, `api`, `tables`, `rust-server`,
+  `all`). Run before cutting a release.
+- CI gains `pip-audit` (Python deps, PL-015) and `cargo audit` (Rust deps,
+  PL-016) jobs. Both fail on high/critical vulnerabilities.
+- `make verify` (PL-017) runs `test`, `lint`, `cargo check`, `dist`, and
+  `check-dist` as a single release gate.
+
 ## 2.0.x
 
 No consumer action required beyond the usual. Verify the version is consistent:

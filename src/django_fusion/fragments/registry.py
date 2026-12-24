@@ -36,3 +36,17 @@ def unregister_fragment_component(name: str) -> None:
 def clear_fragment_components() -> None:
     """Clear all component registrations.  Useful for tests."""
     _component_registry.clear()
+
+
+def iter_fragment_components():
+    """Yield ``(name, component_class)`` pairs in deterministic order.
+
+    Read-only discovery helper used by the page descriptor adapter.  It does
+    not mutate or merge the fragment registry.
+    """
+    return ((name, _component_registry[name]) for name in sorted(_component_registry))
+
+
+def get_fragment_component_names() -> list[str]:
+    """Return registered fragment names in deterministic order."""
+    return sorted(_component_registry)

@@ -215,13 +215,19 @@ class PythonAsgiBridge:
         headers: list[tuple[str, str]],
         body: bytes,
     ) -> dict[str, Any]:
+        # PyO3 may hand ``Vec<u8>`` across as a list of ints; normalize to
+        # bytes so ASGI apps see the contract types.
+        if not isinstance(body, (bytes, bytearray)):
+            body = bytes(body)
+        if not isinstance(query_string, (bytes, bytearray)):
+            query_string = str(query_string).encode()
         scope = {
             "type": "http",
             "asgi": {"version": "3.0", "spec_version": "2.3"},
             "http_version": "1.1",
             "method": method,
             "path": path,
-            "query_string": query_string.encode(),
+            "query_string": query_string,
             "headers": [(k.lower().encode(), v.encode()) for k, v in headers],
         }
 
@@ -250,6 +256,29 @@ class PythonAsgiBridge:
             "headers": [(k.decode(), v.decode()) for k, v in response_headers],
             "body_chunks": body_chunks,
         }
+
+    def handle_sync(
+        self,
+        method: str,
+        path: str,
+        query_string: str,
+        headers: list[tuple[str, str]],
+        body: bytes,
+    ) -> dict[str, Any]:
+        """Synchronous wrapper for backward compatibility.
+
+        Runs the async handle() via asyncio.run(). Intended for non-async
+        contexts (tests, legacy callers). Deprecated: prefer async handle().
+        """
+        import asyncio
+        import warnings
+
+        warnings.warn(
+            "PythonAsgiBridge.handle_sync() is deprecated; use async handle() instead",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return asyncio.run(self.handle(method, path, query_string, headers, body))
 
     async def handle_websocket(self, event: dict[str, Any]) -> dict[str, Any]:
         """Handle WebSocket ASGI events from the Rust server.
